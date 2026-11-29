@@ -19,6 +19,7 @@ from comfy_extras.nodes_minimax_h3 import MiniMaxH3ImageToVideo, MiniMaxH3Refere
 
 from .h3_context_compat import apply_motion_context
 from .video_continuity import CONTEXT_FRAME_CHOICES
+from .director_features import effective_assets, voice_prompt, apply_keyframes
 
 
 def _state(raw):
@@ -331,10 +332,7 @@ class XiantuVideoEditorWorkbench:
                 length += 1
 
         assets = state.get("assets") if isinstance(state.get("assets"), list) else []
-        effective = [item for item in assets if isinstance(item, dict) and (
-            str(item.get("shotId") or "") == str(shot.get("id") or "")
-            or (mode == "reference" and bool(item.get("global")))
-        )]
+        effective = effective_assets(state, shot)
         images = [item for item in effective if str(item.get("type") or "").startswith("image/")]
         videos = [item for item in effective if str(item.get("type") or "").startswith("video/")]
         audios = [item for item in effective if str(item.get("type") or "").startswith("audio/")]
@@ -359,6 +357,7 @@ class XiantuVideoEditorWorkbench:
             return frames
 
         def with_continuation(result_pair):
+            result_pair = (apply_keyframes(result_pair[0], result_pair[1], state, shot, progress_vae, _load_image, context_length), result_pair[1])
             if not uses_context_continuation or latent_continuation:
                 return result_pair
             positive, latent = result_pair
@@ -445,6 +444,7 @@ class XiantuVideoEditorWorkbench:
             )
             for index, item in enumerate(audios[:3])
         }
+        prompt = voice_prompt(prompt, images[:9], audios[:3], len(ref_video_audios))
         result = run_stage(
             "h3_condition", "建立 MiniMax H3 全参考条件与目标 Latent",
             lambda: MiniMaxH3ReferenceToVideo.execute(

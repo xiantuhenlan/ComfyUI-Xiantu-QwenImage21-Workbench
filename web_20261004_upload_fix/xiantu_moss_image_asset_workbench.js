@@ -877,6 +877,24 @@ function createWorkbench(node) {
                 changed += 1;
             }
         }
+        for (const controller of graphPrompt?.workflow?.nodes || []) {
+            const binding = controller.properties?.xiantuMossKrea2Materials;
+            if (binding?.version !== 1 || !Array.isArray(binding.sharedSeedNodes)) continue;
+            const ids = binding.sharedSeedNodes.map(String);
+            const first = prompt[ids[0]]?.inputs;
+            const seed = first?.seed ?? first?.noise_seed;
+            if (typeof seed !== "number") continue;
+            for (const id of ids) {
+                const record = prompt[id];
+                if (!record?.inputs) continue;
+                const key = Object.hasOwn(record.inputs, "seed") ? "seed" : "noise_seed";
+                if (!Object.hasOwn(record.inputs, key)) continue;
+                record.inputs[key] = seed;
+                const serialized = graphPrompt.workflow.nodes.find((item) => String(item.id) === id);
+                if (serialized?.widgets_values) serialized.widgets_values[key === "seed" ? 0 : 1] = seed;
+                if (serialized?.widgets_values_named) serialized.widgets_values_named[key] = seed;
+            }
+        }
         return changed;
     };
     const formatImageDuration = (milliseconds) => {
@@ -1405,7 +1423,11 @@ function createWorkbench(node) {
             Object.values(value).forEach(visit);
         };
         const outputs = history?.outputs;
-        const outputNodeIds = Array.isArray(history?.prompt?.[4]) ? history.prompt[4].map(String) : [];
+        const binding = node.properties?.xiantuMossKrea2Materials;
+        const preferredOutputIds = binding?.version === 1 && Array.isArray(binding.outputNodeIds)
+            ? binding.outputNodeIds.map(String).filter((id) => outputs?.[id]) : [];
+        const outputNodeIds = preferredOutputIds.length ? preferredOutputIds
+            : Array.isArray(history?.prompt?.[4]) ? history.prompt[4].map(String) : [];
         if (outputs && outputNodeIds.length) outputNodeIds.forEach((outputNodeId) => visit(outputs[outputNodeId]));
         else visit(outputs || history);
         return [...new Map(found.map((item) => [`${item.type}/${item.subfolder}/${item.name}`, item])).values()];

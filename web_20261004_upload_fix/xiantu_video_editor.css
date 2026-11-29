@@ -575,3 +575,101 @@
 .xve-function-tag-main [data-function-tag-list][hidden],
 .xve-dialog-header-actions label[hidden]{display:none!important}
 .xve-function-tag-main [data-mark-tab] .xve-sampler-pairing{margin-top:12px}
+/* Optional manga creation dialogs only; existing workbench geometry is unchanged. */
+.xve-overlay .xve-creation-shade{position:absolute;inset:0;z-index:21000;background:#0009;display:flex;align-items:center;justify-content:center}
+.xve-overlay .xve-creation-dialog{width:min(760px,94vw);max-height:86vh;overflow:auto;background:#0b1c25;border:1px solid #285461;border-radius:8px;color:#d9eef2}
+.xve-overlay .xve-creation-dialog header,.xve-overlay .xve-creation-dialog footer{display:flex;justify-content:space-between;gap:10px;padding:14px;border-bottom:1px solid #23404b}
+.xve-overlay .xve-creation-dialog footer{justify-content:flex-end;border-top:1px solid #23404b;border-bottom:0}
+.xve-overlay .xve-creation-body{padding:16px}.xve-overlay .xve-creation-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.xve-overlay .xve-creation-row input[type=number]{width:80px}.xve-overlay .xve-creation-row select{max-width:330px}.xve-overlay .xve-creation-row img{width:64px;height:52px;object-fit:contain}
+.xve-overlay [data-face-identities]{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.xve-overlay [data-face-identities] select{width:100%;min-width:0}
+
+/* Keyframe editor size only; the voice binding dialog keeps its existing size. */
+.xve-overlay .xve-creation-dialog.xve-keyframes-dialog{width:min(1200px,94vw);height:min(760px,86vh);display:flex;flex-direction:column;overflow:hidden}
+.xve-overlay .xve-keyframes-dialog>header,.xve-overlay .xve-keyframes-dialog>footer{flex-shrink:0}
+.xve-overlay .xve-keyframes-dialog>.xve-creation-body{flex:1;min-height:0;overflow:auto}
+.xve-overlay .xve-keyframes-dialog .xve-multiframe-row{display:grid;grid-template-columns:24px 86px 150px minmax(120px,1fr) auto;gap:12px;padding:14px;border:1px solid #28505c;border-radius:6px;background:#0b222c}
+.xve-overlay .xve-multiframe-time{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.xve-overlay .xve-multiframe-time small{width:100%;color:#75a7b6}
+.xve-overlay .xve-multiframe-row>img{width:100%;max-width:360px;height:130px;object-fit:contain;background:#06151c;border:1px solid #28505c;border-radius:4px;justify-self:center}
+.xve-overlay .xve-multiframe-actions{display:flex;gap:8px;flex-wrap:wrap}
+.xve-overlay .xve-creation-dialog .xve-multiframe-delete{border-color:#81454e;background:#381e28;color:#ffc1ca}
+.xve-overlay .xve-multiframe-empty{padding:30px;text-align:center;color:#75a7b6;border:1px dashed #28505c;border-radius:6px}
+@media(max-width:1000px){.xve-overlay .xve-keyframes-dialog .xve-multiframe-row{grid-template-columns:24px 86px minmax(120px,1fr)}.xve-overlay .xve-multiframe-row>img{grid-column:3;grid-row:1/4}.xve-overlay .xve-multiframe-time,.xve-overlay .xve-multiframe-row>.xve-multiframe-actions{grid-column:1/3}}
+/* Match the existing face repair controls, including dynamically added identities. */
+.xve-overlay .xve-repair-dialog [data-face-repair-panel] select,.xve-overlay .xve-repair-dialog [data-face-repair-panel] input[type=number]{height:38px;box-sizing:border-box;border:1px solid #28505c;border-radius:5px;outline:0;padding:0 10px;background:#0b2730;color:#fff;color-scheme:dark}
+.xve-overlay .xve-repair-dialog [data-face-repair-panel] select option{background:#0b2730;color:#fff}
+
+/* Render reference menus outside clipped thumbnail cards. */
+.xve-overlay>.xve-asset-menu{right:auto;width:148px;z-index:20000}
+/* Native controls in the keyframe and voice dialogs use the workbench palette. */
+.xve-overlay .xve-creation-dialog select,.xve-overlay .xve-creation-dialog input[type=number]{height:34px;box-sizing:border-box;border:1px solid #28505c;border-radius:5px;padding:0 10px;background:#0b2730;color:#d9eef2;color-scheme:dark}
+.xve-overlay .xve-creation-dialog select option{background:#0b2730;color:#d9eef2}
+.xve-overlay .xve-creation-dialog button{min-height:32px;box-sizing:border-box;border:1px solid #285461;border-radius:5px;padding:0 12px;background:#0c2933;color:#d9eef2;cursor:pointer}
+.xve-overlay .xve-creation-dialog button:hover{background:#153b46;border-color:#1ebfc8}
+.xve-overlay .xve-creation-dialog input[type=checkbox]{accent-color:#00dce6}
+
+/* Two rows of shot actions; keep the previous/next arrows beside them. */
+.xve-shot-head-row .xve-shot-action-grid{display:grid;grid-template-columns:repeat(6,36px);grid-template-rows:28px 28px;gap:4px;align-content:center}
+.xve-shot-head-row .xve-shot-actions .xve-shot-action-grid>button{width:100%;height:28px;font-size:12px;grid-column:span 2;white-space:nowrap}
+.xve-shot-head-row .xve-shot-actions .xve-shot-action-grid>button:nth-child(-n+2){grid-column:span 3}
+
+/* Timed multiframe guides aligned to their video segments. */
+.xve-reference-track{position:relative;min-height:0;border-top:1px solid #203943;background:#0b1922}
+.xve-reference-track>button{position:absolute;top:3px;height:calc(100% - 6px);display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;border:1px solid #455b86;border-radius:4px;padding:3px 8px;background:#23324b;color:#b5dce1;text-align:left;cursor:pointer}
+.xve-reference-track>button.active{border-color:#83a3ee;background:#2d4166}
+.xve-reference-track>em{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:12px;font-style:normal;color:#60889c}
+/* Thin timeline outlines; retain a wider transparent trim handle for dragging. */
+.xve-timeline,.xve-timeline>header,.xve-timeline-body,.xve-track-labels,.xve-track-labels>*,.xve-time-ruler,.xve-video-track,.xve-reference-track{border-width:1px!important}
+.xve-video-track>button,.xve-reference-track>button{border-width:1px!important;outline:0!important;box-shadow:none!important}
+.xve-video-track>button.active{border-color:#3ae0d0!important;background:#17585d}
+.xve-video-track>button>i{width:8px!important;background:transparent!important;cursor:ew-resize;touch-action:none}
+.xve-playhead{width:1px!important}
+
+/* Audio selection is a nested public-library picker, above the voice dialog. */
+.xve-overlay .xve-asset-backdrop.xve-audio-picker{z-index:22000}
+.xve-overlay .xve-asset-backdrop.xve-image-picker{z-index:22000}
+.xve-overlay .xve-image-picker [hidden]{display:none!important}
+.xve-overlay:has(.xve-image-picker:not([hidden])) .xve-text-dialog-backdrop{z-index:23000}
+.xve-overlay:has(.xve-image-picker:not([hidden])) .xve-error-notice{z-index:24000}
+.xve-overlay .xve-audio-picker [hidden]{display:none!important}
+.xve-overlay:has(.xve-audio-picker:not([hidden])) .xve-text-dialog-backdrop{z-index:23000}
+.xve-overlay:has(.xve-audio-picker:not([hidden])) .xve-error-notice{z-index:24000}
+.xve-library-item.is-audio{height:190px;grid-template-rows:112px 24px 32px;gap:4px;padding:6px;box-sizing:border-box}
+.xve-library-item.is-audio>.xve-library-file{height:100%!important;min-width:0;overflow:hidden}
+.xve-library-item.is-audio audio{display:block;width:100%;min-width:0;max-width:100%;color-scheme:dark}
+.xve-library-item.is-audio>b{margin:0;min-width:0;padding:2px 0;line-height:20px}
+.xve-library-item.is-audio .xve-library-item-foot{height:32px;min-width:0;grid-template-columns:minmax(0,1fr) 46px}
+.xve-library-item.is-audio .xve-library-item-foot>select,.xve-library-item.is-audio .xve-library-item-foot>button{height:32px;min-width:0;margin:0;padding:0 5px;white-space:nowrap;box-sizing:border-box}
+.xve-asset-voice-badge{position:absolute;left:3px;right:3px;top:61px;z-index:2;display:block;height:18px;line-height:16px;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #277d81;border-radius:3px;background:#08363fe8;color:#8cf4e9;font-size:10px;pointer-events:none}
+.xve-shot-voice-badge{display:inline-block;margin-left:5px;color:#79e5d7;font-size:10px;white-space:nowrap}
+
+.xve-reference-track>.xve-guide-segment{display:block;padding:0}
+.xve-guide-heading{position:absolute;top:2px;left:6px;right:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:400;pointer-events:none}
+.xve-guide-marker{position:absolute;top:17px;bottom:0;width:1px;background:#49c5bd;pointer-events:none}
+.xve-guide-thumbnail{position:absolute;top:18px;bottom:2px;width:56px;display:flex;flex-direction:column;gap:1px;box-sizing:border-box;padding:2px;border:1px solid #52749c;border-radius:3px;background:#102a36;pointer-events:none}
+.xve-guide-thumbnail>img{flex:1;min-height:0;width:100%;object-fit:contain}
+.xve-guide-thumbnail>small{flex:none;line-height:12px;font-size:10px;text-align:center;white-space:nowrap;color:#c4eff1}
+.xve-guide-thumbnail>em,.xve-guide-empty{font-size:10px;font-style:normal;color:#91a9b6}
+.xve-guide-thumbnail.missing{border-color:#be6576}
+.xve-guide-empty{position:absolute;left:6px;top:50%;right:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+.xve-guide-preview-image{cursor:zoom-in;pointer-events:auto}
+.xve-overlay .xve-guide-hover{position:fixed;z-index:26000;width:min(520px,calc(100vw - 32px));height:min(400px,calc(100vh - 32px));box-sizing:border-box;object-fit:contain;background:#06151cf5;border:1px solid #34bfc7;border-radius:6px;box-shadow:0 8px 30px #0009;pointer-events:none}
+.xve-overlay .xve-guide-viewer{position:fixed;inset:16px;z-index:27000;display:flex;flex-direction:column;background:#06151c;border:1px solid #285461;border-radius:6px;box-shadow:0 0 0 20px #000a;color:#d9eef2}
+.xve-guide-viewer>header{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #285461}
+.xve-guide-viewer>header>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xve-guide-viewer>header>button{flex:none;min-width:32px;min-height:30px;border:1px solid #285461;border-radius:4px;background:#0c2933;color:#d9eef2;cursor:pointer}
+.xve-guide-viewer-image{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:10px}
+.xve-guide-viewer-image>img{max-width:100%;max-height:100%;object-fit:contain;flex:none}
+.xve-guide-viewer-image.original{display:block}
+.xve-guide-viewer-image.original>img{max-width:none;max-height:none}
+
+/* Standalone editor layout stays local when other workbenches load their styles. */
+.xve-overlay > .xve-app > .xve-main{display:grid!important;grid-template-columns:88px 280px minmax(0,1fr) minmax(420px,460px)!important;grid-template-rows:minmax(0,1fr) 230px!important;grid-template-areas:"navigation library director results" "timeline timeline timeline timeline"}
+.xve-main > .xve-workflow-nav{grid-area:navigation}
+.xve-main > .xve-library{grid-area:library}
+.xve-main > .xve-director{grid-area:director}
+.xve-main > .xve-right-column{grid-area:results}
+.xve-main > .xve-timeline{grid-area:timeline}
+@media(max-width:1450px){.xve-overlay > .xve-app > .xve-main{grid-template-columns:76px 250px minmax(0,1fr) 400px!important}}
+@media(max-height:800px){.xve-overlay > .xve-app > .xve-main{grid-template-rows:minmax(0,1fr) 220px!important}}

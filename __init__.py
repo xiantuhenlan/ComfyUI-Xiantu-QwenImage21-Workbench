@@ -88,3 +88,11 @@ _H3BridgePromptServer.instance.add_on_prompt_handler(_route_h3_data_bridge)
 WEB_DIRECTORY = "./web_20261004_upload_fix"
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
+
+# Independent manga authoring and persistent queue; no other plugin imports.
+from .director_face_refine import NODE_CLASS_MAPPINGS as _FACE_REFINE_NODES
+from .director_face_refine import NODE_DISPLAY_NAME_MAPPINGS as _FACE_REFINE_NAMES
+NODE_CLASS_MAPPINGS.update(_FACE_REFINE_NODES)
+NODE_DISPLAY_NAME_MAPPINGS.update(_FACE_REFINE_NAMES)
+from .director_queue import register_routes as _register_manga_queue
+_manga_queue = _register_manga_queue()

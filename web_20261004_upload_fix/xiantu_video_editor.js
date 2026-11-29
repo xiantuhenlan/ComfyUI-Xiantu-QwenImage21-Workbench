@@ -1,6 +1,8 @@
+import { mountCreationFeatures, creationAssets, creationArchive, restoreCreationArchive, CREATION_COLUMN, injectH3FaceRefinement, orderTerminalVideos, roleVoiceId, isAudioLibraryAsset, multiframeTimelineFrames } from "./xiantu_director_features.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { mountVideoPromptOptimizer } from "./xiantu_video_prompt_optimizer.js";
+import { mountVideoPromptOptimizer } from "./xiantu_video_prompt_optimizer.js?v=20261129-binding-context";
+import { selectedMergeVideos, videoStage, historyVideos, outputBindings, generationRecord, canPromoteResult } from "./xiantu_video_results.js?v=20261129-stage-merge";
 
 const connectSelfLiftContinuation = (nodes, sampler, continuationId, allocateId) => {
     const inputs = sampler.inputs;
@@ -291,21 +293,21 @@ const WORKBENCH_LOGO_URL = new URL("./assets/xiantu-rabbit-logo.png", import.met
 let videoEditorStyleReady = Promise.resolve();
 
 {
-    const styleUrl = new URL("./xiantu_video_editor.css?v=20261117-01", import.meta.url).href;
-    const link = document.querySelector("link[data-xiantu-video-editor-style]") || document.createElement("link");
+    const styleUrl = new URL("./xiantu_video_editor.css?v=20261129-isolated", import.meta.url).href;
+    const link = document.querySelector("link[data-xiantu-manga-editor-style]") || document.createElement("link");
     link.rel = "stylesheet";
     link.href = styleUrl;
-    link.dataset.xiantuVideoEditorStyle = "1";
+    link.dataset.xiantuMangaEditorStyle = "1";
     if (!link.isConnected) document.head.appendChild(link);
     let fallbackStarted = false;
     const installInlineFallback = async () => {
-        if (fallbackStarted || document.querySelector("style[data-xiantu-video-editor-inline-style]")) return;
+        if (fallbackStarted || document.querySelector("style[data-xiantu-manga-editor-inline-style]")) return;
         fallbackStarted = true;
         try {
             const response = await fetch(styleUrl, { cache: "no-store" });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const style = document.createElement("style");
-            style.dataset.xiantuVideoEditorInlineStyle = "1";
+            style.dataset.xiantuMangaEditorInlineStyle = "1";
             style.textContent = await response.text();
             document.head.appendChild(style);
         } catch (error) {
@@ -729,10 +731,6 @@ function createWorkbench(node) {
             <button type="button" data-mode="image"><i>图</i><span>图生视频</span></button>
             <button type="button" data-mode="frames"><i>帧</i><span>首尾帧</span></button>
             <button type="button" class="active" data-mode="reference"><i>参</i><span>多参考生视频</span></button>
-            <hr>
-            <button type="button" class="upcoming" data-workflow-preview="character" aria-disabled="true"><i>角</i><span>角色替换</span></button>
-            <button type="button" class="upcoming" data-workflow-preview="motion" aria-disabled="true"><i>动</i><span>动作迁移</span></button>
-            <button type="button" class="upcoming" data-workflow-preview="sequel" aria-disabled="true"><i>续</i><span>视频续集</span></button>
           </nav>
           <aside class="xve-library xve-panel">
             <div class="xve-library-top">
@@ -761,9 +759,13 @@ function createWorkbench(node) {
                 <div class="xve-shot-actions">
                   <button type="button" data-prev-shot title="上一个分镜">←</button>
                   <button type="button" data-next-shot title="下一个分镜">→</button>
-                  <button type="button" data-clear-shots>清空分镜</button>
-                  <button type="button" data-delete-shot>删除</button>
-                  <button type="button" data-add-shot><b>＋</b> 分镜</button>
+                  <div class="xve-shot-action-grid">
+                    <button type="button" data-select-all-shots>全选分镜</button>
+                    <button type="button" data-deselect-all-shots>取消选择</button>
+                    <button type="button" data-clear-shots>清空分镜</button>
+                    <button type="button" data-delete-shot>删除</button>
+                    <button type="button" data-add-shot><b>＋</b> 分镜</button>
+                  </div>
                 </div>
               </div>
               <div class="xve-shot-toolbar">
@@ -818,7 +820,7 @@ function createWorkbench(node) {
               </div>
             </section>
             <section class="xve-results xve-panel">
-              <div class="xve-results-head"><strong>生成后视频列表 <span data-result-count>（0）</span></strong><div class="xve-results-actions"><button type="button" data-result-folder>▣ 保存目录</button><button type="button" data-result-merge>▦ 导出成片</button><button type="button" class="refresh" data-result-refresh>⟳ 刷新</button></div></div>
+              <div class="xve-results-head"><strong>生成后视频列表 <span data-result-count>（0）</span></strong><div class="xve-results-actions"><button type="button" data-result-folder>▣ 保存目录</button><button type="button" data-result-merge>▦ 合并</button><button type="button" class="refresh" data-result-refresh>⟳ 刷新</button></div></div>
               <nav class="xve-result-tabs"><button type="button" data-result-tab="before">放大前</button><button type="button" class="active" data-result-tab="after">放大后</button><button type="button" data-result-tab="merged">合并成片</button></nav>
               <div class="xve-result-list" data-result-list></div>
               <div class="xve-results-foot"><span data-result-total>共 0 个视频</span><div><label><input type="checkbox" data-result-all> 全部选择</label><button type="button" data-result-delete-selected>批量删除</button></div></div>
@@ -827,11 +829,11 @@ function createWorkbench(node) {
           <section class="xve-timeline xve-panel">
             <header><strong>视频编辑</strong><div class="xve-edit-tools"><button type="button" data-edit-split title="在播放头处切割选中视频">切割</button><button type="button" data-edit-delete title="从时间线删除选中片段">删除片段</button><button type="button" data-edit-link title="切换选中音频与视频的联动">音画解绑</button><button type="button" data-edit-mute title="静音或恢复选中音频">静音</button><label title="选中音频音量">音量 <input type="range" min="0" max="200" step="1" value="100" data-edit-volume><output data-edit-volume-value>100%</output></label><label title="音频淡入秒数">淡入 <input type="number" min="0" max="10" step="0.1" value="0" data-edit-fade-in></label><label title="音频淡出秒数">淡出 <input type="number" min="0" max="10" step="0.1" value="0" data-edit-fade-out></label></div><div class="xve-timeline-tools"><span>缩放</span><button type="button" data-timeline-zoom-out>−</button><input type="range" min="20" max="100" step="2" value="38" data-timeline-zoom><button type="button" data-timeline-zoom-in>＋</button><b data-timeline-zoom-value>100%</b></div></header>
             <div class="xve-timeline-body">
-              <div class="xve-track-labels"><span>时间</span><b>视频轨道</b><b class="xve-audio-lane-labels"><span>音频1</span><span>音频2</span></b></div>
+              <div class="xve-track-labels"><span>时间</span><b>视频轨道</b><b>多帧参考引导</b></div>
               <div class="xve-track-viewport" data-timeline-viewport>
                 <div class="xve-time-ruler" data-time-ruler></div>
                 <div class="xve-track xve-video-track" data-video-track></div>
-                <div class="xve-track xve-audio-track" data-audio-track><em>暂无音频素材</em></div>
+                <div class="xve-track xve-reference-track" data-reference-track><em>暂无多帧参考引导</em></div>
                 <i class="xve-playhead" data-playhead></i>
               </div>
             </div>
@@ -922,10 +924,12 @@ function createWorkbench(node) {
             <main>
               <section data-face-repair-panel>
                 <label class="xve-repair-enable"><input type="checkbox" data-face-enabled><span>启用远景人脸修复</span></label>
+                <div class="xve-creation-row"><label>修复方式 <select data-face-method><option value="gfpgan">GFPGAN</option><option value="h3">H3 连续裁脸修复</option></select></label><label>修脸步数 <input type="number" data-face-steps min="1" max="20" value="4"></label><label>裁脸尺寸 <select data-face-canvas><option>512</option><option>768</option></select></label></div>
+                <div data-face-identities></div>
                 <div class="xve-repair-note"><b>逐帧高分辨率多人生成修复</b><span>开启功能会降低生成的速度，介意的不要开。</span></div>
                 <div class="xve-repair-grid">
                   <label><span>修复对象</span><select data-face-target><option>全部人脸</option><option>主要人物</option></select></label>
-                  <label><span>修复强度</span><select data-face-strength><option value="0.45">轻微</option><option value="0.65">标准</option><option value="0.85">强烈</option></select></label>
+                  <label><span>修复强度</span><select data-face-strength><option value="0.45">轻微</option><option value="0.48">H3 标准</option><option value="0.65">标准</option><option value="0.85">强烈</option></select></label>
                   <label><span>检测灵敏度</span><select data-face-confidence><option value="0.35">保守</option><option value="0.25">标准</option><option value="0.15">远景优先</option><option value="0.08">超远景多人</option></select></label>
                   <label class="xve-repair-check"><input type="checkbox" data-face-person-fallback><span>同时用人物框补齐漏检小脸</span></label>
                 </div>
@@ -1029,13 +1033,9 @@ function createWorkbench(node) {
     let lastSavedContent = "";
     const savedAssetRecords = Array.isArray(initialState.assets) ? initialState.assets : [];
     const results = Array.isArray(initialState.results) ? initialState.results.map((result) => ({ ...result })) : [];
+    const generationRuns = Array.isArray(initialState.generationRuns) ? structuredClone(initialState.generationRuns) : [];
     let resultView = ["before", "after", "merged"].includes(initialState.resultView) ? initialState.resultView : "after";
-    const resultKind = (result) => {
-        const path = `/${result?.subfolder || ""}/${result?.filename || ""}/`.replaceAll("\\", "/");
-        if (result?.merged || path.includes("/合并成品/") || path.includes("/合并成片/")) return "merged";
-        if (path.includes("/放大前/") || /^H3_Director_Final/i.test(String(result?.filename || ""))) return "before";
-        return "after";
-    };
+    const resultKind = videoStage;
     const referenceSizeExplicitAtLoad = initialState.referenceSizeExplicit === true;
     let shots = Array.isArray(initialState.shots) && initialState.shots.length
         ? initialState.shots.map((shot, index) => ({ ...shot, id: String(shot.id || makeId()), title: String(shot.title || `分镜 ${index + 1}`), selected: shot.selected !== false, prompt: String(shot.prompt || ""), mode: String(shot.mode || "reference"), seconds: Number(shot.seconds || 5), inheritPrevious: index > 0 && (shot.inheritPrevious ?? initialState.continuityEnabled ?? true), referenceSize: referenceSizeExplicitAtLoad && (shot.referenceSize === "max" || (shot.referenceSize == null && initialState.referenceSize === "max")) ? "max" : "match" }))
@@ -1160,6 +1160,10 @@ function createWorkbench(node) {
         monitorHardware: Boolean(initialState.cleanupSettings?.monitorHardware),
     };
     const faceRepairSettings = {
+        method: initialState.faceRepair?.method === "h3" ? "h3" : "gfpgan",
+        steps: Number(initialState.faceRepair?.steps || 4),
+        canvas: Number(initialState.faceRepair?.canvas || 512),
+        maxFaces: Number(initialState.faceRepair?.maxFaces || 4),
         enabled: Boolean(initialState.faceRepair?.enabled),
         target: initialState.faceRepair?.target === "主要人物" ? "主要人物" : "全部人脸",
         strength: Number(initialState.faceRepair?.strength || 0.65),
@@ -1170,10 +1174,15 @@ function createWorkbench(node) {
         detectionSize: 1280,
         maximumFaces: 300,
     };
+    // Preserve legacy identity choices only on the shot that was being edited.
+    const legacyFaceShot = shots.find(shot => shot.id === activeShotId);
+    if (legacyFaceShot && !legacyFaceShot.faceReferenceIds && initialState.faceRepair?.referenceIds) {
+        legacyFaceShot.faceReferenceIds = { ...initialState.faceRepair.referenceIds };
+    }
     let generationProgress = (() => {
         const saved = runtime.progress || node.properties?.xiantuVideoProgress || initialState.generationProgress;
         return runtime.busy && saved && typeof saved === "object"
-            ? { title: String(saved.title || "等待生成"), actionDetail: String(saved.actionDetail || ""), batchDetail: String(saved.batchDetail || saved.detail || "分镜 0/0"), percent: saved.percent === null ? null : Math.max(0, Math.min(100, Number(saved.percent) || 0)), phase: String(saved.phase || "prepare"), phasePercent: saved.phasePercent === null ? null : Math.max(0, Math.min(100, Number(saved.phasePercent) || 0)) }
+            ? { title: String(saved.title || "等待生成"), actionDetail: String(saved.actionDetail || ""), batchDetail: String(saved.batchDetail || saved.detail || "分镜 0/0"), percent: saved.percent === null ? null : Math.max(0, Math.min(100, Number(saved.percent) || 0)), phase: String(saved.phase || "prepare"), phasePercent: saved.phasePercent === null ? null : Math.max(0, Math.min(100, Number(saved.phasePercent) || 0)), promptId: String(saved.promptId || runtime.currentBatch?.promptId || "") }
             : { title: "等待生成", actionDetail: "", batchDetail: "分镜 0/0", percent: 0, phase: "prepare", phasePercent: 0 };
     })();
     runtime.progressTrace = Array.isArray(runtime.progressTrace) ? runtime.progressTrace : [];
@@ -1188,6 +1197,9 @@ function createWorkbench(node) {
     let shotsExpanded = false;
     let libraryAssets = [];
     let libraryCategory = "all";
+    let audioLibrarySelection = null;
+    let imageLibrarySelection = null;
+    let libraryCategoryBeforeAudio = "all";
     let libraryDbPromise;
 
     const resolutionFor = (megapixels = resolutionState.megapixels, aspect = resolutionState.aspect) => {
@@ -1262,9 +1274,11 @@ function createWorkbench(node) {
         return snapshot;
     };
 
+    let creationFeatures;
+    let mangaTaskId = String(initialState.mangaTaskId || "");
     const activeShot = () => shots.find((shot) => shot.id === activeShotId) || shots[0];
     const effectiveAssetsForShot = (shot = activeShot()) => assetList.filter((asset) => {
-        if (!shot) return false;
+        if (!shot || asset.voiceOnly || asset.keyframeOnly) return false;
         if (asset.global) return shot.mode === "reference";
         return asset.shotId === shot.id;
     });
@@ -1342,6 +1356,7 @@ function createWorkbench(node) {
     };
     const buildEditorState = () => ({
             version: 3,
+            mangaTaskId,
             activeShotId,
             modelProfile,
             sigmaGroupKeys: [...sigmaGroupKeys],
@@ -1368,13 +1383,15 @@ function createWorkbench(node) {
             samplingSamplerPairs: { ...samplingSamplerPairs },
             generationProgress: { ...generationProgress },
             shots,
-            assets: assetList.map(({ id, sourceAssetId, sourceCategory, sourceContentHash, sourceRelativePath, sourcePath, serverName, subfolder, sourceType, shotId, name, alias, note, type, duration, width, height, global }) => ({ id, sourceAssetId: String(sourceAssetId || ""), sourceCategory: String(sourceCategory || ""), sourceContentHash: String(sourceContentHash || ""), sourceRelativePath: String(sourceRelativePath || ""), sourcePath: String(sourcePath || ""), serverName: String(serverName || ""), subfolder: String(subfolder || ""), sourceType: String(sourceType || "input"), shotId, name, alias: String(alias || ""), note: String(note || ""), type, duration, width, height, global: Boolean(global) })),
+            assets: assetList.map(({ id, sourceAssetId, sourceCategory, sourceContentHash, sourceRelativePath, sourcePath, serverName, subfolder, sourceType, shotId, name, alias, note, type, duration, width, height, global, voiceAssetId, voiceOnly, keyframeOnly }) => ({ id, sourceAssetId: String(sourceAssetId || ""), sourceCategory: String(sourceCategory || ""), sourceContentHash: String(sourceContentHash || ""), sourceRelativePath: String(sourceRelativePath || ""), sourcePath: String(sourcePath || ""), serverName: String(serverName || ""), subfolder: String(subfolder || ""), sourceType: String(sourceType || "input"), shotId, name, alias: String(alias || ""), note: String(note || ""), type, duration, width, height, global: Boolean(global), voiceAssetId: String(voiceAssetId || ""), voiceOnly: Boolean(voiceOnly), keyframeOnly: Boolean(keyframeOnly) })),
             selectedAssetIds: [...selectedAssetIds],
             results,
+            generationRuns,
             resultView,
             updated_at: lastSavedUpdatedAt,
         });
     const save = () => {
+        if (node._xveWorkbench && node._xveWorkbench !== root) return;
         const nextState = compactDirectorState(buildEditorState());
         const content = JSON.stringify({ ...nextState, updated_at: 0 });
         const changed = content !== lastSavedContent;
@@ -1420,7 +1437,7 @@ function createWorkbench(node) {
             return x >= left && y >= top && x + w <= left + width && y + h <= top + height;
         });
     };
-    const groupProducesSigmas = (group) => groupMembers(group).some((item) =>
+    const groupProducesSigmas = (group) => !group.flags?.xiantuDirectorAuxiliarySampling && groupMembers(group).some((item) =>
         (item.outputs || []).some((output) => String(output?.type || "").toUpperCase() === "SIGMAS")
     );
     const selectedSigmaGroups = () => {
@@ -1551,7 +1568,8 @@ function createWorkbench(node) {
             button.className = "xve-shot-tab";
             button.classList.toggle("active", shot.id === activeShotId);
             button.title = shot.title || `分镜 ${index + 1}`;
-            button.innerHTML = `<span class="xve-shot-check ${shot.selected ? "checked" : ""}">✓</span><span class="xve-shot-tab-copy"><b>分镜 ${String(index + 1).padStart(2, "0")}</b><small>${Math.max(1, Number(shot.seconds) || 5)}秒</small></span>${shot.id === activeShotId ? '<i>×</i>' : ""}`;
+            const voiceCount = shot.mode === "reference" ? effectiveAssetsForShot(shot).filter(asset => asset.type.startsWith("image/") && roleVoiceId(asset, assetList)).length : 0;
+            button.innerHTML = `<span class="xve-shot-check ${shot.selected ? "checked" : ""}">✓</span><span class="xve-shot-tab-copy"><b>分镜 ${String(index + 1).padStart(2, "0")}</b><small>${Math.max(1, Number(shot.seconds) || 5)}秒${voiceCount ? `<span class="xve-shot-voice-badge" title="${voiceCount} 个角色已绑定音色">♪ ${voiceCount}</span>` : ""}</small></span>${shot.id === activeShotId ? '<i>×</i>' : ""}`;
             button.onclick = (event) => {
                 if (event.target.closest(".xve-shot-check")) {
                     shot.selected = !shot.selected;
@@ -1592,7 +1610,7 @@ function createWorkbench(node) {
         const allVisibleAssets = assetList.filter((asset) => {
             const belongsToShot = asset.shotId === activeShotId;
             const fixedForEveryShot = mode === "reference" && asset.global;
-            return Boolean(asset.url) && (belongsToShot || fixedForEveryShot) && asset.type.startsWith(typePrefix);
+            return !asset.voiceOnly && !asset.keyframeOnly && Boolean(asset.url) && (belongsToShot || fixedForEveryShot) && asset.type.startsWith(typePrefix);
         });
         const visibleAssets = autoFirstFrame ? allVisibleAssets.slice(-1) : allVisibleAssets.slice(0, modeLimit);
         const labels = { image: ["参考图", "图片", "image/*"], video: ["参考视频", "视频", "video/*"], audio: ["参考音频", "音频", "audio/*"] };
@@ -1613,6 +1631,9 @@ function createWorkbench(node) {
             card.className = "xve-asset";
             card.classList.toggle("selected", selectedAssetIds.has(asset.id));
             card.classList.toggle("global", Boolean(asset.global));
+            const voiceId = asset.type.startsWith("image/") ? roleVoiceId(asset, assetList) : "";
+            const voiceName = voiceId ? (assetList.find(a => String(a.id) === voiceId)?.name || "音频素材缺失") : "";
+            if (voiceId) card.title = `已绑定音色：${voiceName}`;
             card.draggable = true;
             const visual = asset.type.startsWith("image/")
                 ? `<img src="${asset.url}" alt="">`
@@ -1622,7 +1643,7 @@ function createWorkbench(node) {
             const mention = mode === "reference" ? mentionForAsset(asset) : null;
             const detail = mention?.tag || (asset.type.startsWith("image/") && asset.width ? `${asset.width} × ${asset.height}` : formatDuration(asset.duration));
             const tagClass = mention ? ` class="xve-ref-tag xve-ref-color-${(mention.number - 1) % 9 + 1}"` : "";
-            card.innerHTML = `${visual}<div><b title="${escapeHtml(asset.name)}">${escapeHtml(displayAssetName(asset))}</b><small${tagClass}>${escapeHtml(detail || (asset.type.startsWith("audio/") ? "音频" : "素材"))}</small></div><button type="button" title="更多">⋮</button>`;
+            card.innerHTML = `${visual}${voiceId ? `<span class="xve-asset-voice-badge">♪ ${escapeHtml(voiceName)}</span>` : ""}<div><b title="${escapeHtml(asset.name)}">${escapeHtml(displayAssetName(asset))}</b><small${tagClass}>${escapeHtml(detail || (asset.type.startsWith("audio/") ? "音频" : "素材"))}</small></div><button type="button" title="更多">⋮</button>`;
             const note = assetNote(asset);
             if (note) {
                 const badge = document.createElement("em");
@@ -1657,7 +1678,18 @@ function createWorkbench(node) {
                     URL.revokeObjectURL(asset.url);
                     assetList.splice(index, 1); selectedAssetIds.delete(asset.id); renderAssets(); save();
                 };
-                card.appendChild(menu);
+                if (asset.type.startsWith("image/")) {
+                    const replace = document.createElement("button"); replace.type = "button"; replace.textContent = "替换图片";
+                    replace.onclick = e => { e.stopPropagation(); menu.remove(); replaceReferenceImage(asset); }; menu.append(replace);
+                    const bind = document.createElement("button"); bind.type = "button"; bind.textContent = roleVoiceId(asset, assetList) ? "修改/取消音色" : "绑定音色";
+                    bind.onclick = e => { e.stopPropagation(); menu.remove(); creationFeatures.bindVoice(asset); }; menu.append(bind);
+                }
+                // The thumbnail clips its children; mount the menu on the overlay.
+                const anchor = event.currentTarget.getBoundingClientRect();
+                const area = root.getBoundingClientRect();
+                root.appendChild(menu);
+                menu.style.left = `${Math.max(8, Math.min(anchor.right - area.left - menu.offsetWidth, area.width - menu.offsetWidth - 8))}px`;
+                menu.style.top = `${Math.max(8, Math.min(anchor.bottom - area.top + 4, area.height - menu.offsetHeight - 8))}px`;
             };
             assetsElement.appendChild(card);
         });
@@ -1773,6 +1805,44 @@ function createWorkbench(node) {
         if (!response.ok || !result.name) throw new Error(result.error || `保存素材失败（HTTP ${response.status}）`);
         return result;
     };
+    const replaceReferenceImage = asset => {
+        const picker = document.createElement("input");
+        picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
+        picker.onclick = event => event.stopPropagation();
+        picker.oncancel = () => picker.remove();
+        picker.onchange = async () => {
+            const file = picker.files?.[0];
+            if (!file) { picker.remove(); return; }
+            let localUrl = "";
+            try {
+                localUrl = URL.createObjectURL(file);
+                const probe = new Image();
+                const dimensions = await new Promise((resolve, reject) => {
+                    probe.onload = () => resolve({ width: probe.naturalWidth, height: probe.naturalHeight });
+                    probe.onerror = () => reject(new Error("无法读取这张图片，原参考图未替换"));
+                    probe.src = localUrl;
+                });
+                const stored = await uploadMedia(file);
+                if (stored.mimeType && !stored.mimeType.startsWith("image/")) throw new Error("请选择图片，原参考图未替换");
+                if (!assetList.includes(asset)) return;
+                const oldUrl = asset.url;
+                const voiceAssetId = roleVoiceId(asset, assetList);
+                const note = assetNote(asset);
+                Object.assign(asset, {
+                    name: file.name, sourceAssetId: "", sourceCategory: "", sourceRelativePath: "",
+                    sourceContentHash: String(stored.contentHash || ""), contentHash: "", sourcePath: String(file.path || ""),
+                    serverName: stored.name, subfolder: stored.subfolder || "", sourceType: stored.type || "input",
+                    type: stored.mimeType || file.type || "image/png", url: persistedAssetUrl({ serverName: stored.name, subfolder: stored.subfolder, sourceType: stored.type }),
+                    duration: 0, ...dimensions, voiceAssetId, note,
+                });
+                if (oldUrl?.startsWith("blob:")) URL.revokeObjectURL(oldUrl);
+                renderAssets(); renderShots(); renderPromptContent(promptText(promptEditor)); save();
+            } catch (error) { showDirectorError(String(error?.message || error)); }
+            finally { if (localUrl) URL.revokeObjectURL(localUrl); picker.remove(); }
+        };
+        root.appendChild(picker);
+        picker.click();
+    };
     const importFiles = async (files) => {
         const previousExternalBusy = runtime.externalBusy;
         runtime.externalBusy = true;
@@ -1870,7 +1940,7 @@ function createWorkbench(node) {
             defaults: functionSelectionDefaults, scopes: functionSelectionScopes, samplerPairs: samplingSamplerPairs,
             resolution: resolutionState, continuityOverlapFrames,
         });
-        const rows = [SHEET_COLUMNS, ...shots.map((shot, index) => {
+        const rows = [[...SHEET_COLUMNS, CREATION_COLUMN], ...shots.map((shot, index) => {
             const assets = effectiveAssetsForShot(shot);
             const paths = (prefix, count) => {
                 const values = assets.filter((asset) => asset.type.startsWith(`${prefix}/`)).slice(0, count).map((asset) => String(asset.sourcePath || ""));
@@ -1909,6 +1979,7 @@ function createWorkbench(node) {
                     sampling: samplingSelectionText(shot), lora: loraSelectionText(shot),
                 } }),
                 index === 0 ? JSON.stringify(functionConfig) : "",
+                creationArchive(shot, assets, assetList),
             ];
         })];
         await downloadXlsx(`闲兔视频导演台_${new Date().toISOString().slice(0, 10)}.xlsx`, rows);
@@ -2100,6 +2171,12 @@ function createWorkbench(node) {
                     if (Object.keys(localLoraModes).length) shot.functionSelections.loraNodeModes = localLoraModes;
                 }
                 importedShots.push(shot);
+                const creationPayload = valueAt(row, CREATION_COLUMN);
+                if (creationPayload) {
+                    const restored = restoreCreationArchive(creationPayload, shot, makeId);
+                    restored.forEach(a => { a.url = persistedAssetUrl(a); importedAssets.push(a); });
+                    continue;
+                }
                 const mediaMetadata = sheetJson(valueAt(row, "参考素材配置"), `第 ${rowNumber} 行参考素材配置`, []);
                 for (const [kind, count, names] of [
                     ["image", 9, (ref) => [`参考图片绝对路径${ref}`, `参考图绝对地址${ref}`]],
@@ -2155,11 +2232,12 @@ function createWorkbench(node) {
     const renderLibrary = () => {
         const grid = q("[data-library-grid]");
         const previousScrollTop = grid.scrollTop;
-        const visible = libraryAssets.filter((asset) => libraryCategory === "all" || asset.category === libraryCategory);
+        const visible = libraryAssets.filter(asset => audioLibrarySelection ? isAudioLibraryAsset(asset)
+            : (!imageLibrarySelection || String(asset.mimeType || "").startsWith("image/")) && (libraryCategory === "all" || asset.category === libraryCategory));
         grid.replaceChildren();
         visible.forEach((asset) => {
             const card = document.createElement("label");
-            card.className = `xve-library-item${asset.selected ? " selected" : ""}`;
+            card.className = `xve-library-item${asset.selected ? " selected" : ""}${isAudioLibraryAsset(asset) ? " is-audio" : ""}`;
             const note = String(asset.note || "").trim();
             const visual = String(asset.mimeType || "").startsWith("video/")
                 ? `<video src="${asset.url}" muted preload="metadata"></video>`
@@ -2177,7 +2255,11 @@ function createWorkbench(node) {
                 });
                 await loadLibraryAssets();
             };
-            card.querySelector("input").onchange = (event) => { asset.selected = event.target.checked; card.classList.toggle("selected", asset.selected); };
+            card.querySelector("input").onchange = event => {
+                if (audioLibrarySelection && event.target.checked) libraryAssets.forEach(item => { item.selected = item === asset; });
+                else asset.selected = event.target.checked;
+                if (audioLibrarySelection) renderLibrary(); else card.classList.toggle("selected", asset.selected);
+            };
             card.querySelector("select").onchange = async (event) => {
                 try { await persistLibraryAsset({ category: event.target.value }); renderLibrary(); }
                 catch (error) { showDirectorError(String(error?.message || error)); renderLibrary(); }
@@ -2206,7 +2288,8 @@ function createWorkbench(node) {
         root.querySelectorAll("[data-library-category]").forEach((button) => button.classList.toggle("active", button.dataset.libraryCategory === libraryCategory));
     };
     const addLibraryFiles = async (files, categoryOverride = "") => {
-        const images = [...files].filter((file) => file.type.startsWith("image/") || file.type.startsWith("audio/") || /\.(jpe?g|png|webp|wav|mp3|flac|m4a|ogg|aac|wma)$/i.test(file.name));
+        const images = [...files].filter(file => imageLibrarySelection ? file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name)
+            : audioLibrarySelection ? isAudioLibraryAsset({ mimeType: file.type, filename: file.name }) : file.type.startsWith("image/") || file.type.startsWith("audio/") || /\.(jpe?g|png|webp|wav|mp3|flac|m4a|ogg|aac|wma)$/i.test(file.name));
         const category = categoryOverride || (libraryCategory === "all" ? "other" : libraryCategory);
         for (const file of images) {
             const form = new FormData();
@@ -2245,6 +2328,47 @@ function createWorkbench(node) {
     const applyLibrarySelection = async () => {
         let chosen = libraryAssets.filter((asset) => asset.selected);
         if (!chosen.length) return;
+        if (imageLibrarySelection) {
+            chosen = chosen.filter(asset => String(asset.mimeType || "").startsWith("image/"));
+            if (!chosen.length) return;
+            const callback = imageLibrarySelection;
+            const applied = await commonAssetRequest("/xiantu/video-editor/common-assets/apply", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ids: chosen.map(asset => asset.id) }),
+            });
+            const images = (applied.assets || []).filter(asset => String(asset.mimeType || "").startsWith("image/")).map(uploaded => ({
+                id: makeId(), sourceAssetId: uploaded.id, sourceCategory: uploaded.category,
+                sourceContentHash: uploaded.contentHash, sourceRelativePath: uploaded.sourceRelativePath,
+                serverName: uploaded.filename, subfolder: uploaded.subfolder || "", sourceType: uploaded.type || "input",
+                shotId: "", name: uploaded.name, type: uploaded.mimeType, keyframeOnly: true,
+                url: persistedAssetUrl({ serverName: uploaded.filename, subfolder: uploaded.subfolder, sourceType: uploaded.type }),
+            }));
+            if (!images.length) throw new Error("没有取得可用的图片资产");
+            assetList.push(...images); callback(images);
+            closeLibrary(); save();
+            return;
+        }
+        if (audioLibrarySelection) {
+            chosen = chosen.filter(isAudioLibraryAsset).slice(0, 1);
+            if (!chosen.length) return;
+            const callback = audioLibrarySelection;
+            const applied = await commonAssetRequest("/xiantu/video-editor/common-assets/apply", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ids: chosen.map(asset => asset.id) }),
+            });
+            const uploaded = (applied.assets || []).find(isAudioLibraryAsset);
+            if (!uploaded) throw new Error("没有取得可用的音频资产");
+            const asset = { id: makeId(), sourceAssetId: uploaded.id, sourceCategory: uploaded.category,
+                sourceContentHash: uploaded.contentHash, sourceRelativePath: uploaded.sourceRelativePath,
+                serverName: uploaded.filename, subfolder: uploaded.subfolder || "", sourceType: uploaded.type || "input",
+                shotId: "", name: uploaded.name, alias: "", note: String(uploaded.note || ""),
+                type: uploaded.mimeType || chosen[0].mimeType || "audio/wav", voiceOnly: true,
+                url: persistedAssetUrl({ serverName: uploaded.filename, subfolder: uploaded.subfolder, sourceType: uploaded.type }), duration: 0 };
+            assetList.push(asset);
+            callback(asset);
+            closeLibrary(); save();
+            return;
+        }
         const mode = activeShot()?.mode || "reference";
         if (mode === "image") {
             for (let index = assetList.length - 1; index >= 0; index -= 1) {
@@ -2376,14 +2500,13 @@ function createWorkbench(node) {
     const renderTimeline = () => {
         const ruler = q("[data-time-ruler]");
         const videoTrack = q("[data-video-track]");
-        const audioTrack = q("[data-audio-track]");
+        const referenceTrack = q("[data-reference-track]");
         const playhead = q("[data-playhead]");
         const scale = timelineScale;
         const layout = timelineLayout();
-        const audioLayout = audioTimelineLayout(layout);
-        const totalDuration = Math.max(40, [...layout, ...audioLayout].reduce((maximum, item) => Math.max(maximum, item.end), 0));
+        const totalDuration = Math.max(40, layout.reduce((maximum, item) => Math.max(maximum, item.end), 0));
         const width = Math.ceil(totalDuration * scale);
-        for (const element of [ruler, videoTrack, audioTrack]) element.style.width = `${width}px`;
+        for (const element of [ruler, videoTrack, referenceTrack]) element.style.width = `${width}px`;
         ruler.innerHTML = Array.from({ length: Math.floor(totalDuration / 2) + 1 }, (_, index) => `<span style="left:${index * 2 * scale}px"><i></i>${index * 2}s</span>`).join("");
         const segmentLabel = (segment, shot) => {
             const shotNumber = Math.max(1, shots.findIndex((item) => String(item.id) === String(shot?.id)) + 1);
@@ -2398,16 +2521,19 @@ function createWorkbench(node) {
             const overlapLayer = inherited && overlap > 0 ? `<span class="xve-timeline-overlap" style="width:${Math.max(1, overlap * scale)}px" title="与上一分镜重叠 ${continuityOverlapFrames} 帧"></span>` : "";
             return `<button type="button" class="${selected ? "active" : ""} ${generated ? "generated" : ""} ${inherited ? "inherited" : ""}" draggable="true" data-timeline-clip="${escapeHtml(segment.id)}" style="z-index:${index + 1};left:${left}px;width:${Math.max(1, duration * scale - 1)}px">${overlapLayer}<b>${segmentLabel(segment, shot)}</b><small>${duration.toFixed(1)}s</small><i data-trim-edge="start"></i><i data-trim-edge="end"></i></button>`;
         }).join("") : `<em>暂无视频片段</em>`;
-        audioTrack.innerHTML = audioLayout.length ? audioLayout.map(({ segment, shot, index, duration, start, overlap, inherited, lane }) => {
-            const naturalLeft = Math.max(0, Math.round(start * scale));
-            const width = Math.max(1, Math.round(duration * scale) - 1);
-            const left = naturalLeft;
-            const generated = results.some((result) => String(result.shotId) === String(shot?.id));
-            const selected = activeEditSelection?.kind === "audio" && String(activeEditSelection.id) === String(segment.id);
-            const videoSegment = videoEditSegments.find((item) => String(item.id) === String(segment.videoSegmentId)) || segment;
-            const overlapLayer = inherited && overlap > 0 ? `<span class="xve-timeline-overlap" style="width:${Math.max(1, overlap * scale)}px" title="与上一分镜音频重叠 ${continuityOverlapFrames} 帧"></span>` : "";
-            return `<div class="${selected ? "active" : ""} ${generated ? "generated" : ""} ${inherited ? "inherited" : ""} ${segment.muted ? "muted" : ""} ${segment.linked ? "linked" : "unlinked"}" data-timeline-audio="${escapeHtml(segment.id)}" data-audio-lane="${lane || 0}" style="z-index:${index + 1};left:${left}px;width:${width}px">${overlapLayer}<b>${segmentLabel(videoSegment, shot)}${segment.linked ? "" : " · 独立"}${segment.muted ? " · 静音" : ""}</b><small>${duration.toFixed(1)}s</small><i data-trim-edge="start"></i><i data-trim-edge="end"></i></div>`;
-        }).join("") : `<em>暂无音频片段</em>`;
+        referenceTrack.innerHTML = layout.length ? layout.map(({ segment, shot, index, duration, start }) => {
+            const left = Math.max(0, start * scale - (index > 0 ? 1 : 0));
+            const guides = multiframeTimelineFrames(shot, assetList, editSegmentBounds(segment).sourceStart, duration);
+            const thumbnails = guides.map(frame => {
+                const name = frame.asset?.alias || frame.asset?.name || "图片缺失";
+                const time = `${frame.seconds.toFixed(2)}s`;
+                const title = `${name} · 分镜内 ${time}`;
+                const picture = frame.asset?.url ? `<img src="${escapeHtml(frame.asset.url)}" alt="${escapeHtml(name)}" loading="lazy" decoding="async" draggable="false">` : `<em>${frame.asset ? "待加载" : "图片缺失"}</em>`;
+                return `<i class="xve-guide-marker" style="left:${frame.percent}%"></i><span class="xve-guide-thumbnail${frame.asset ? "" : " missing"}" style="left:clamp(0px,calc(${frame.percent}% - 28px),calc(100% - 56px))" title="${escapeHtml(title)}">${picture}<small>${time}</small></span>`;
+            }).join("");
+            return `<button type="button" class="xve-guide-segment ${String(shot?.id) === String(activeShotId) ? "active" : ""}" data-timeline-reference="${escapeHtml(segment.id)}" style="left:${left}px;width:${Math.max(1, duration * scale - 1)}px" title="${escapeHtml(segmentLabel(segment, shot))} · ${guides.length} 张引导帧"><b class="xve-guide-heading">${segmentLabel(segment, shot)} · ${guides.length} 帧</b>${thumbnails || '<span class="xve-guide-empty">未设置多帧参考</span>'}</button>`;
+        }).join("") : `<em>暂无多帧参考引导</em>`;
+        referenceTrack.querySelectorAll(".xve-guide-thumbnail>img").forEach(image => creationFeatures?.bindImagePreview(image));
         root.querySelectorAll("[data-timeline-clip]").forEach((clip) => {
             clip.onclick = (event) => {
                 if (event.target.closest("[data-trim-edge]")) return;
@@ -2441,44 +2567,14 @@ function createWorkbench(node) {
                 const [moved] = videoEditSegments.splice(from, 1); videoEditSegments.splice(to, 0, moved); renderTimeline(); save();
             };
         });
-        root.querySelectorAll("[data-timeline-audio]").forEach((clip) => {
-            clip.onclick = (event) => {
-                if (clip._xveDragged) { clip._xveDragged = false; return; }
-                if (event.target.closest("[data-trim-edge]")) return;
-                updatePrompt();
-                const segment = audioEditSegments.find((item) => String(item.id) === String(clip.dataset.timelineAudio));
-                const item = audioLayout.find((entry) => String(entry.segment.id) === String(segment?.id));
-                const shot = item?.shot;
-                if (!segment || !shot) return;
-                activeEditSelection = { kind: "audio", id: segment.id };
-                activeShotId = shot.id;
-                timelinePlayheadSeconds = item.start + Math.max(0, Math.min(item.duration, (event.clientX - clip.getBoundingClientRect().left) / Math.max(1, clip.getBoundingClientRect().width) * item.duration));
+        root.querySelectorAll("[data-timeline-reference]").forEach((clip) => {
+            clip.onclick = () => {
+                const item = layout.find(entry => String(entry.segment.id) === String(clip.dataset.timelineReference));
+                if (!item?.shot) return;
+                updatePrompt(); activeShotId = item.shot.id; activeEditSelection = null;
+                activeAssetType = "image";
+                root.querySelectorAll("[data-asset-type]").forEach(button => button.classList.toggle("active", button.dataset.assetType === "image"));
                 renderShots(); loadShot(); renderTimeline(); syncEditToolbar(); save();
-                q(".xve-timeline").focus({preventScroll:true});
-            };
-            clip.onpointerdown = (event) => {
-                if (event.button !== 0 || event.target.closest("[data-trim-edge]")) return;
-                const segment = audioEditSegments.find((item) => String(item.id) === String(clip.dataset.timelineAudio));
-                if (!segment || segment.linked) return;
-                const originX = event.clientX;
-                const originStart = Math.max(0, Number(segment.timelineStart || 0));
-                let moved = false;
-                const onMove = (moveEvent) => {
-                    const delta = (moveEvent.clientX - originX) / timelineScale;
-                    if (Math.abs(delta) > 0.03) moved = true;
-                    segment.timelineStart = Math.max(0, originStart + delta);
-                    clip.style.left = `${segment.timelineStart * timelineScale}px`;
-                };
-                const onUp = () => {
-                    window.removeEventListener("pointermove", onMove);
-                    window.removeEventListener("pointerup", onUp);
-                    clip._xveDragged = moved;
-                    // Keep the click target alive when selecting without dragging.
-                    if (moved) { renderTimeline(); save(); }
-                };
-                window.addEventListener("pointermove", onMove);
-                window.addEventListener("pointerup", onUp, { once: true });
-                event.preventDefault();
             };
         });
         root.querySelectorAll("[data-trim-edge]").forEach((handle) => {
@@ -2530,7 +2626,7 @@ function createWorkbench(node) {
             return left;
         };
         viewport.onpointerdown = (event) => {
-            if (event.button !== 0 || event.target.closest("[data-timeline-clip],[data-timeline-audio]")) return;
+            if (event.button !== 0 || event.target.closest("[data-timeline-clip],[data-timeline-reference]")) return;
             scrubbingTimeline = true;
             viewport.setPointerCapture?.(event.pointerId);
             movePlayhead(event);
@@ -2756,7 +2852,7 @@ function createWorkbench(node) {
         visible.forEach(({ result, index }) => {
             const row = document.createElement("article");
             row.className = "xve-result-row";
-            const mergeButton = resultView === "after" ? `<button type="button" data-result-merge-one="${index}" title="加入合并">✣</button>` : "";
+            const mergeButton = ["before", "after"].includes(resultView) ? `<button type="button" data-result-merge-one="${index}" title="加入合并">✣</button>` : "";
             row.innerHTML = `<input type="checkbox" data-result-check="${index}" ${result.selected ? "checked" : ""}><button type="button" class="xve-result-name" data-result-preview="${index}" title="${escapeHtml(result.filename || "播放")}">${escapeHtml(result.filename || result.name || `分镜 ${index + 1}`)}</button><div class="xve-result-actions"><button type="button" data-result-preview="${index}" title="播放">▶</button><button type="button" data-result-open="${index}" title="打开目录">▣</button><button type="button" data-result-rename="${index}" title="重命名文件">✎</button>${mergeButton}<button type="button" data-result-delete="${index}" title="从列表删除">×</button></div>`;
             list.appendChild(row);
         });
@@ -2830,11 +2926,36 @@ function createWorkbench(node) {
     });
     const libraryDialog = q("[data-library-dialog]");
     const libraryFileInput = q("[data-library-files]");
-    q("[data-library-open]").onclick = async () => {
+    const closeLibrary = () => {
+        libraryDialog.hidden = true;
+        if (audioLibrarySelection || imageLibrarySelection) libraryCategory = libraryCategoryBeforeAudio;
+        audioLibrarySelection = null;
+        imageLibrarySelection = null;
+        libraryDialog.classList.remove("xve-audio-picker", "xve-image-picker");
+    };
+    const openLibrary = async (onAudioSelected = null, onImagesSelected = null) => {
+        if (onAudioSelected || onImagesSelected) libraryCategoryBeforeAudio = libraryCategory;
+        audioLibrarySelection = onAudioSelected;
+        imageLibrarySelection = onImagesSelected;
+        if (audioLibrarySelection) {
+            libraryCategory = "audio";
+            libraryAssets.forEach(asset => { asset.selected = false; });
+        }
+        if (imageLibrarySelection) {
+            libraryCategory = "all";
+            libraryAssets.forEach(asset => { asset.selected = false; });
+        }
+        libraryDialog.classList.toggle("xve-audio-picker", Boolean(audioLibrarySelection));
+        libraryDialog.classList.toggle("xve-image-picker", Boolean(imageLibrarySelection));
+        root.querySelectorAll("[data-library-category]").forEach(button => { button.hidden = audioLibrarySelection ? button.dataset.libraryCategory !== "audio" : Boolean(imageLibrarySelection) && button.dataset.libraryCategory === "audio"; });
+        q("[data-library-select-all]").hidden = Boolean(audioLibrarySelection);
+        q("[data-library-apply]").textContent = imageLibrarySelection ? "添加为参考帧" : audioLibrarySelection ? "选择音色" : "应用选中到当前分镜";
+        libraryFileInput.accept = imageLibrarySelection ? "image/png,image/jpeg,image/webp" : audioLibrarySelection || libraryCategory === "audio" ? "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.wma" : "image/png,image/jpeg,image/webp,audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.wma";
         libraryDialog.hidden = false;
+        renderLibrary();
         try {
             await loadLibraryAssets();
-            q("[data-library-empty]").textContent = "点击“导入公共资产”或拖入图片、音频添加资产";
+            q("[data-library-empty]").textContent = audioLibrarySelection ? "导入音频或选择已有音频资产" : "点击“导入公共资产”或拖入图片、音频添加资产";
         } catch (error) {
             console.warn("视频编辑工作台公共资产库读取失败", error);
             libraryAssets = [];
@@ -2842,14 +2963,15 @@ function createWorkbench(node) {
         }
         renderLibrary();
     };
-    root.querySelectorAll("[data-library-close]").forEach((button) => button.onclick = () => { libraryDialog.hidden = true; });
+    q("[data-library-open]").onclick = () => openLibrary();
+    root.querySelectorAll("[data-library-close]").forEach(button => { button.onclick = closeLibrary; });
     q("[data-library-upload]").onclick = () => libraryFileInput.click();
     libraryFileInput.onchange = async () => {
         await addLibraryFiles(libraryFileInput.files || []);
         libraryFileInput.value = "";
     };
-    root.querySelectorAll("[data-library-category]").forEach((button) => button.onclick = () => { libraryCategory = button.dataset.libraryCategory; libraryFileInput.accept = libraryCategory === "audio" ? "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.wma" : "image/png,image/jpeg,image/webp,audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.wma"; q("[data-library-grid]").scrollTop = 0; renderLibrary(); });
-    q("[data-library-select-all]").onclick = () => { libraryAssets.filter((asset) => libraryCategory === "all" || asset.category === libraryCategory).forEach((asset) => { asset.selected = true; }); renderLibrary(); };
+    root.querySelectorAll("[data-library-category]").forEach((button) => button.onclick = () => { libraryCategory = button.dataset.libraryCategory; libraryFileInput.accept = imageLibrarySelection ? "image/png,image/jpeg,image/webp" : libraryCategory === "audio" ? "audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.wma" : "image/png,image/jpeg,image/webp,audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.wma"; q("[data-library-grid]").scrollTop = 0; renderLibrary(); });
+    q("[data-library-select-all]").onclick = () => { libraryAssets.filter((asset) => (!imageLibrarySelection || String(asset.mimeType || "").startsWith("image/")) && (libraryCategory === "all" || asset.category === libraryCategory)).forEach((asset) => { asset.selected = true; }); renderLibrary(); };
     q("[data-library-select-none]").onclick = () => { libraryAssets.forEach((asset) => { asset.selected = false; }); renderLibrary(); };
     q("[data-library-delete]").onclick = async () => {
         const selected = libraryAssets.filter((asset) => asset.selected);
@@ -2863,11 +2985,25 @@ function createWorkbench(node) {
             await loadLibraryAssets(); renderLibrary();
         } catch (error) { showDirectorError(String(error?.message || error)); }
     };
-    q("[data-library-apply]").onclick = applyLibrarySelection;
+    q("[data-library-apply]").onclick = async () => {
+        const button = q("[data-library-apply]"); if (button.disabled) return;
+        button.disabled = true;
+        try { await applyLibrarySelection(); }
+        catch (error) { showDirectorError(String(error?.message || error)); }
+        finally { button.disabled = false; }
+    };
     const libraryGrid = q("[data-library-grid]");
     libraryGrid.ondragover = (event) => { if (draggingFiles(event)) event.preventDefault(); };
     libraryGrid.ondrop = async (event) => { if (!draggingFiles(event)) return; event.preventDefault(); await addLibraryFiles(event.dataTransfer.files || []); };
 
+    q("[data-select-all-shots]").onclick = () => {
+        shots.forEach(shot => { shot.selected = true; });
+        renderShots(); save();
+    };
+    q("[data-deselect-all-shots]").onclick = () => {
+        shots.forEach(shot => { shot.selected = false; });
+        renderShots(); save();
+    };
     q("[data-add-shot]").onclick = () => {
         updatePrompt();
         const shot = ensureModePrompts({ id: makeId(), title: `分镜 ${shots.length + 1}`, selected: true, prompt: "", prompts: {}, mode: activeShot()?.mode || "reference", seconds: activeShot()?.seconds || 5, inheritPrevious: true, referenceSize: activeShot()?.referenceSize || referenceSize, functionSelections: {} });
@@ -3483,21 +3619,45 @@ function createWorkbench(node) {
     };
     const openRepairDialog = () => {
         q("[data-repair-title]").textContent = "人脸修复";
-        q("[data-repair-subtitle]").textContent = "主采样解码后修复远景人脸，保存前执行";
+        q("[data-repair-subtitle]").textContent = "身份图仅用于当前分镜；修复开关、步数和强度为全局设置";
         q("[data-face-enabled]").checked = faceRepairSettings.enabled;
+        q("[data-face-method]").value = faceRepairSettings.method;
+        q("[data-face-steps]").value = faceRepairSettings.steps;
+        q("[data-face-canvas]").value = String(faceRepairSettings.canvas);
+        const identityHost = q("[data-face-identities]"); identityHost.replaceChildren();
+        for (let i = 1; i <= 4; i++) {
+            const label = document.createElement("label"); label.textContent = `人脸 ${i} 身份图（当前分镜） `; const picker = document.createElement("select"); picker.dataset.faceIdentity = String(i);
+            const empty = document.createElement("option"); empty.value = ""; empty.textContent = "沿用源人物"; picker.append(empty);
+            assetList.filter(a => a.type.startsWith("image/") && !a.keyframeOnly && (a.shotId === activeShotId || a.global)).forEach(a => { const option = document.createElement("option"); option.value = a.id; option.textContent = a.alias || a.name; picker.append(option); });
+            picker.value = activeShot()?.faceReferenceIds?.[String(i)] || ""; label.append(picker); identityHost.append(label);
+        }
         q("[data-face-target]").value = faceRepairSettings.target;
         q("[data-face-strength]").value = String(faceRepairSettings.strength);
         q("[data-face-confidence]").value = String(faceRepairSettings.confidence);
         q("[data-face-person-fallback]").checked = faceRepairSettings.personFallback;
         repairDialog.hidden = false;
+        syncFaceRepairMethod();
         refreshFaceRepairModelStatus();
     };
+    const syncFaceRepairMethod = () => {
+        const h3 = q("[data-face-method]").value === "h3";
+        q("[data-face-identities]").hidden = !h3;
+        q("[data-face-steps]").closest("label").hidden = !h3;
+        q("[data-face-canvas]").closest("label").hidden = !h3;
+        q("[data-face-person-fallback]").closest("label").hidden = h3;
+        root.querySelectorAll("[data-face-model-status]").forEach(i => { i.closest(".xve-model-row").hidden = h3 && i.dataset.faceModelStatus !== "faceDetector"; });
+    };
+    q("[data-face-method]").onchange = () => { if (q("[data-face-method]").value === "h3") q("[data-face-strength]").value = "0.48"; syncFaceRepairMethod(); };
     const closeRepairDialog = () => { repairDialog.hidden = true; };
     q("[data-face-repair]").onclick = openRepairDialog;
     repairDialog.querySelectorAll("[data-repair-close]").forEach((button) => { button.onclick = closeRepairDialog; });
     repairDialog.onclick = (event) => { if (event.target === repairDialog) closeRepairDialog(); };
     q("[data-repair-save]").onclick = () => {
         faceRepairSettings.enabled = q("[data-face-enabled]").checked;
+        faceRepairSettings.method = q("[data-face-method]").value;
+        faceRepairSettings.steps = Math.max(1, Math.min(20, Number(q("[data-face-steps]").value) || 4));
+        faceRepairSettings.canvas = Number(q("[data-face-canvas]").value) || 512;
+        if (activeShot()) activeShot().faceReferenceIds = Object.fromEntries([...root.querySelectorAll("[data-face-identity]")].map(p => [p.dataset.faceIdentity, p.value]));
         faceRepairSettings.target = q("[data-face-target]").value === "主要人物" ? "主要人物" : "全部人脸";
         faceRepairSettings.strength = numberInRange(q("[data-face-strength]").value, 0, 1, 0.65);
         faceRepairSettings.confidence = numberInRange(q("[data-face-confidence]").value, 0.05, 0.95, 0.25);
@@ -3528,6 +3688,25 @@ function createWorkbench(node) {
                 kind: "video", tail_only: true, role: "上一分镜的末帧，用于承接人物、场景和动作",
             } : null;
             const items = mentionItems(shot);
+            const compiledAssets = creationAssets(effectiveAssetsForShot(shot), assetList, shot);
+            if (shot.mode === "reference") {
+                for (const asset of compiledAssets.filter(asset => asset.type?.startsWith("audio/"))) {
+                    if (items.some(item => String(item.asset.id) === String(asset.id))) continue;
+                    const number = items.filter(item => item.kind === "audio").length + 1;
+                    items.push({ asset, kind: "audio", label: asset.alias || asset.name || `音频${number}`, tag: `<Audio ${number}>` });
+                }
+            }
+            const voice_bindings = shot.mode === "reference" ? items.filter(item => item.kind === "image").flatMap(item => {
+                const voiceId = roleVoiceId(item.asset, assetList);
+                const audio = items.find(candidate => candidate.kind === "audio" && String(candidate.asset.id) === voiceId);
+                return audio ? [{ picture: item.tag, audio: audio.tag, character: item.label }] : [];
+            }) : [];
+            const guide_frames = (shot.keyframes || []).filter(frame => frame.enabled !== false).map(frame => {
+                const asset = assetList.find(asset => String(asset.id) === String(frame.assetId));
+                return asset ? { kind: "image", file: annotatedFile(asset.serverName, asset.subfolder, asset.sourceType),
+                    alias: `引导帧 ${Number(frame.seconds || 0)} 秒`, seconds: Number(frame.seconds || 0),
+                    role: "分镜内的画面引导，独立于角色参考图编号；保留此时间和画面要求" } : null;
+            }).filter(Boolean);
             const pictureCount = shot.mode === "image" ? 1 : shot.mode === "frames" ? (inherited ? 1 : 2) : 0;
             const materials = shot.mode === "reference" ? items : items.filter((item) => item.kind === "image").slice(0, pictureCount);
             const payloadMaterials = materials.map(({ asset, kind, label, tag }) => {
@@ -3544,10 +3723,11 @@ function createWorkbench(node) {
                 payloadMaterials.unshift({ kind: "image", h3_media_tag: "<Picture 1>", role: "上一分镜末帧", slot_role: "首帧" });
             }
             return {
-                mode, duration, materials: payloadMaterials, continuation_evidence,
+                mode, duration, materials: payloadMaterials, continuation_evidence, guide_frames,
                 seed: Number(shot.lastSeed) || 1,
                 director_context: {
                     mode, duration_seconds: duration, aspect_ratio: resolutionState.aspect,
+                    voice_bindings, guide_frames,
                     resolution: resolutionFor(), video_fps: resolutionState.fps,
                     continuation: { inherit_previous: inherited, source_shot_name: previous?.title || "", source_prompt: inherited ? String(previous.prompt || "").slice(0, 12000) : "" },
                 },
@@ -3704,8 +3884,8 @@ function createWorkbench(node) {
         }
     };
     runtime.listeners.add(renderGenerationProgress);
-    const setGenerationProgress = ({ title = "等待生成", actionDetail = "", batchDetail = "分镜 0/0", percent = 0, phase = "", phasePercent = null, traceKey = "", traceLabel = "" } = {}) => {
-        generationProgress = { title: String(title), actionDetail: String(actionDetail), batchDetail: String(batchDetail), percent: percent === null ? null : Math.max(0, Math.min(100, Number(percent) || 0)), phase: inferProgressPhase(title, phase), phasePercent: phasePercent === null ? null : Math.max(0, Math.min(100, Number(phasePercent) || 0)) };
+    const setGenerationProgress = ({ title = "等待生成", actionDetail = "", batchDetail = "分镜 0/0", percent = 0, phase = "", phasePercent = null, traceKey = "", traceLabel = "", promptId = runtime.currentBatch?.promptId || "" } = {}) => {
+        generationProgress = { title: String(title), actionDetail: String(actionDetail), batchDetail: String(batchDetail), percent: percent === null ? null : Math.max(0, Math.min(100, Number(percent) || 0)), phase: inferProgressPhase(title, phase), phasePercent: phasePercent === null ? null : Math.max(0, Math.min(100, Number(phasePercent) || 0)), promptId: String(promptId) };
         const key = String(traceKey || `${generationProgress.phase}:${generationProgress.title}`);
         const label = String(traceLabel || generationProgress.title);
         const last = runtime.progressTrace.at(-1);
@@ -3730,7 +3910,7 @@ function createWorkbench(node) {
         else if (/minimaxh3finitelatentcontinuation/.test(key)) action = "安装分镜续接条件";
         else if (/xiantuvideolatentcachesave/.test(key)) action = "保存当前分镜 Latent";
         else if (/xiantuvideocontinuationtrim/.test(key)) action = "裁剪续接重叠帧";
-        else if (/xiantuvideofacerepair/.test(key)) action = "人脸修复";
+        else if (/xiantu(?:videofacerepair|h3trackedfacerefine)/.test(key)) action = "人脸修复";
         else if (/ksampler|sampler|采样/.test(key)) action = "采样";
         else if (/vaedecode|vae decode|解码/.test(key)) action = "VAE 解码";
         else if (/vaeencode|vae encode/.test(key)) action = "VAE 编码";
@@ -3869,6 +4049,10 @@ function createWorkbench(node) {
             const value = Number(detail.value || 0), max = Math.max(1, Number(detail.max || 1));
             reportExecutionNode(detail.node ?? detail.node_id ?? raw.node ?? raw.node_id ?? "", value, max);
         },
+        progress_state: (event) => {
+            const running = Object.values(event?.detail?.nodes || {}).find(item => item.state === "running");
+            if (running) globalExecutionHandlers.progress({ detail: { ...running, prompt_id: event.detail.prompt_id } });
+        },
         execution_cached: (event) => {
             const detail = event?.detail || {};
             for (const nodeId of Array.isArray(detail.nodes) ? detail.nodes : []) {
@@ -3876,14 +4060,25 @@ function createWorkbench(node) {
                 setGenerationProgress({ title: `读取${info.action}缓存`, actionDetail: "", batchDetail: runtimeBatchDetail(), percent: runtimeOverallPercent(12), phase: "load", phasePercent: null, traceKey: `cached:${nodeId}`, traceLabel: `缓存 ${info.action}` });
             }
         },
+        executed: async (event) => {
+            const detail = event?.detail || {};
+            const promptId = String(detail.prompt_id ?? detail.promptId ?? "");
+            const run = runForPrompt(promptId);
+            const shot = run && shots.find(item => String(item.id) === run.shotId);
+            if (!shot || !detail.output || !run.outputs.some(item => item.nodeId === String(detail.node))) return;
+            try {
+                await ingestHistoryVideos({ prompt: [null, promptId, run.inputs.prompt], outputs: { [detail.node]: detail.output } }, shot, { showPreview: true });
+            } catch (error) { console.warn("视频节点完成后同步结果失败，将补读历史", error); }
+        },
         execution_success: async (event) => {
             const detail = event?.detail || {};
             const promptId = String(detail.prompt_id ?? detail.promptId ?? "");
-            const shot = promptId ? shots.find((item) => String(item.lastPromptId || "") === promptId) : null;
+            const run = runForPrompt(promptId);
+            const shot = promptId ? shots.find((item) => run ? String(item.id) === run.shotId : String(item.lastPromptId || "") === promptId) : null;
             if (shot) {
                 try {
                     const history = await fetchSettledPromptHistory(promptId, detail, 60);
-                    if (String(shot.lastPromptId || "") === promptId) await ingestHistoryVideos(history, shot, { showPreview: true });
+                    await ingestHistoryVideos(history, shot, { showPreview: true });
                 } catch (error) {
                     console.warn("生成完成后同步视频列表失败", error);
                 }
@@ -3903,7 +4098,15 @@ function createWorkbench(node) {
         },
         execution_interrupted: () => { if (!runtime.busy) { runtime.externalBusy = false; stopGenerationClock(); setGenerationProgress(); } },
     };
-    Object.entries(globalExecutionHandlers).forEach(([name, handler]) => api.addEventListener?.(name, handler));
+    Object.entries(globalExecutionHandlers).forEach(([name, handler]) => {
+        const scoped = event => {
+            const detail = event?.detail || {};
+            const pid = detail.prompt_id ?? detail.promptId ?? detail.progress?.prompt_id;
+            if (runtime.busy && pid && runtime.currentBatch?.promptId && String(pid) !== String(runtime.currentBatch.promptId)) return;
+            return handler(event);
+        };
+        globalExecutionHandlers[name] = scoped; api.addEventListener?.(name, scoped);
+    });
     const refreshHardware = async () => {
         if (!cleanupSettings.monitorHardware) return;
         try {
@@ -4002,47 +4205,11 @@ function createWorkbench(node) {
         return Object.values(nodes[id]?.inputs || {}).some((value) => Array.isArray(value)
             && value.length === 2 && historyNodeBelongsToWorkbench(nodes, value[0], seen));
     };
-    const outputVideosFromHistory = (history) => {
-        const candidates = [];
-        const visit = (value) => {
-            if (!value) return;
-            if (Array.isArray(value)) { value.forEach(visit); return; }
-            if (typeof value !== "object") return;
-            const filename = String(value.filename || value.name || "");
-            if (/\.(?:mp4|webm|mov|mkv|avi|m4v)$/i.test(filename)) {
-                const metadata = value.metadata && typeof value.metadata === "object" ? value.metadata : {};
-                candidates.push({
-                    filename,
-                    subfolder: String(value.subfolder || ""),
-                    type: String(value.type || "output"),
-                    format: String(value.format || ""),
-                    frameRate: Number(metadata.fps ?? value.frame_rate ?? 0),
-                    frameCount: Number(metadata.frame_count ?? 0),
-                    duration: Number(metadata.duration ?? 0),
-                    width: Number(metadata.width ?? 0),
-                    height: Number(metadata.height ?? 0),
-                });
-            }
-            Object.values(value).forEach(visit);
-        };
-        const promptNodes = history?.prompt?.[2];
-        if (String(promptNodes?.[String(node.id)]?.class_type || "") === NODE && history.outputs) {
-            for (const [id, output] of Object.entries(history.outputs)) {
-                if (historyNodeBelongsToWorkbench(promptNodes, id)) visit(output);
-            }
-        }
-        const unique = new Map();
-        candidates.forEach((item) => unique.set(`${item.type}/${item.subfolder}/${item.filename}`, item));
-        return [...unique.values()];
-    };
+    const runForPrompt = (promptId) => generationRuns.find(item => String(item.promptId) === String(promptId));
+    const outputVideosFromHistory = (history) => historyVideos(history, node.id, runForPrompt(history?.prompt?.[1]));
     const expectedVideoOutputCount = (history) => {
-        const promptNodes = history?.prompt?.[2];
-        if (!promptNodes || typeof promptNodes !== "object") return 0;
-        return Object.entries(promptNodes).filter(([id, item]) => (
-            /(?:CreateVideo|VHS_VideoCombine|SaveVideo|VideoCombine)/i.test(String(item?.class_type || ""))
-            && item?.inputs?.save_output !== false
-            && (!promptNodes[String(node.id)] || historyNodeBelongsToWorkbench(promptNodes, id))
-        )).length;
+        const run = runForPrompt(history?.prompt?.[1]);
+        return (run?.outputs || outputBindings(history?.prompt?.[2], node.id)).length;
     };
     const fetchSettledPromptHistory = async (promptId, fallback = null, attempts = 16) => {
         let best = fallback;
@@ -4097,7 +4264,7 @@ function createWorkbench(node) {
                 type: record.type || "output",
             }).toString()}`, { headers: { Range: "bytes=0-0" } });
             try { await response.body?.cancel?.(); } catch {}
-            return response.ok;
+            return response.ok && (response.status === 206 || response.headers.get("Content-Length") !== "0");
         } catch { return false; }
     };
     const sameOutputLocation = (left, right) => String(left?.filename || "") === String(right?.filename || "")
@@ -4153,14 +4320,27 @@ function createWorkbench(node) {
     };
     const publishGeneratedResults = (shot, records, showPreview) => {
         const detail = { source: root, shotId: shot.id, records: records.map((record) => ({ ...record })),
-            lastOutput: shot.lastOutput ? { ...shot.lastOutput } : null, showPreview };
+            lastOutput: shot.lastOutput ? { ...shot.lastOutput } : null,
+            generationRun: structuredClone(runForPrompt(records[0]?.generationPromptId) || null), showPreview };
         for (const listener of runtime.resultListeners) {
             try { listener(detail); }
             catch (error) { console.warn("同步重新打开的工作台视频列表失败", error); }
         }
     };
     const ingestHistoryVideos = async (history, shot, { showPreview = false } = {}) => {
-        const rawVideos = outputVideosFromHistory(history);
+        const candidates = orderTerminalVideos(outputVideosFromHistory(history), history?.prompt?.[2] || runForPrompt(history?.prompt?.[1])?.inputs?.prompt || {});
+        const checks = await Promise.all(candidates.map(outputRecordExists));
+        const rawVideos = candidates.filter((_, index) => checks[index]);
+        const generationPromptId = String(history?.prompt?.[1] || shot.lastPromptId || "");
+        const run = runForPrompt(generationPromptId);
+        const isLatest = String(shot.lastPromptId || "") === generationPromptId;
+        showPreview = showPreview && canPromoteResult(shot, generationPromptId, activeShotId);
+        if (run) {
+            const delivered = new Set(run.deliveredNodeIds || []);
+            rawVideos.forEach(item => delivered.add(item.sourceNodeId));
+            run.deliveredNodeIds = [...delivered];
+            run.delivered = run.outputs.length > 0 && run.outputs.every(item => delivered.has(item.nodeId));
+        }
         // Publish valid VHS outputs immediately. Filename cleanup runs in the
         // background and atomically updates the corresponding result later.
         const historyVideos = rawVideos.map((record) => ({ ...record }));
@@ -4175,8 +4355,10 @@ function createWorkbench(node) {
         });
         const stageOutputs = new Map([...rankedOutputs].map(([kind, value]) => [kind, value.output]));
         if (!stageOutputs.size) return { historyVideos, stageOutputs };
-        const { width, height } = resolutionFor();
-        const generationPromptId = String(history?.prompt?.[1] || shot.lastPromptId || "");
+        const submitted = run?.inputs?.state;
+        const submittedShot = submitted?.shots?.find(item => String(item.id) === String(shot.id));
+        const { width, height } = submitted?.resolution || resolutionFor();
+        const submittedDuration = Number(submittedShot?.seconds ?? shot.seconds ?? 0);
         let preferred = null;
         for (const [kind, output] of stageOutputs) {
             const outputUrl = api.apiURL(`/view?${new URLSearchParams({ filename: output.filename, subfolder: output.subfolder || "", type: output.type || "output", t: String(Date.now()) }).toString()}`);
@@ -4190,15 +4372,19 @@ function createWorkbench(node) {
             const result = {
                 shotId: shot.id,
                 generationPromptId,
+                attemptId: run?.attemptId || "",
+                inputSha256: run?.inputSha256 || "",
+                stage: kind,
+                sourceNodeId: output.sourceNodeId,
                 name: output.filename,
                 filename: output.filename,
                 subfolder: output.subfolder || "",
                 type: output.type || "output",
                 url: outputUrl,
-                duration: Number(shot.seconds || 0),
-                actualDuration: metadataDuration > 0 ? metadataDuration : Number(shot.seconds || 0),
+                duration: submittedDuration,
+                actualDuration: metadataDuration > 0 ? metadataDuration : submittedDuration,
                 frameCount: Number(output.frameCount || 0),
-                frameRate: Number(output.frameRate || resolutionState.fps),
+                frameRate: Number(output.frameRate || submitted?.resolution?.fps || resolutionState.fps),
                 resolution: metadataWidth > 0 && metadataHeight > 0 ? `${metadataWidth}×${metadataHeight}` : `${width}×${height}`,
                 created: previousResult?.created || new Date().toLocaleString(),
                 selected: Boolean(previousResult?.selected),
@@ -4206,7 +4392,7 @@ function createWorkbench(node) {
             if (resultIndex >= 0) results[resultIndex] = result; else results.push(result);
             if (!preferred || kind === "after") preferred = result;
         }
-        shot.lastOutput = stageOutputs.get("after") || stageOutputs.get("before") || historyVideos.at(-1) || null;
+        if (isLatest) shot.lastOutput = stageOutputs.get("after") || stageOutputs.get("before") || historyVideos.at(-1) || null;
         if (showPreview && preferred) {
             resultView = resultKind(preferred);
             previewResult = preferred;
@@ -4241,6 +4427,11 @@ function createWorkbench(node) {
         if (detail.source === root || !root.isConnected) return;
         const target = shots.find((shot) => String(shot.id) === String(detail.shotId));
         if (!target) return;
+        if (detail.generationRun && String(detail.generationRun.directorId) === String(node.id)) {
+            const index = generationRuns.findIndex(run => run.promptId === detail.generationRun.promptId);
+            if (index >= 0) generationRuns[index] = structuredClone(detail.generationRun);
+            else generationRuns.push(structuredClone(detail.generationRun));
+        }
         let preferred = null;
         for (const record of detail.records) {
             const kind = resultKind(record);
@@ -4251,11 +4442,12 @@ function createWorkbench(node) {
             if (index >= 0) results[index] = updated; else results.push(updated);
             if (!preferred || kind === "after") preferred = updated;
         }
-        if (preferred && (!target.lastPromptId || String(target.lastPromptId) === String(preferred.generationPromptId))) {
+        if (preferred && (!target.lastPromptId || String(target.lastPromptId) === String(preferred.generationPromptId)
+            || String(runtime.currentBatch?.promptId || "") === String(preferred.generationPromptId))) {
             target.lastOutput = detail.lastOutput ? { ...detail.lastOutput } : target.lastOutput;
             target.lastPromptId = preferred.generationPromptId || target.lastPromptId;
         }
-        if (detail.showPreview && preferred) {
+        if (detail.showPreview && preferred && canPromoteResult(target, preferred.generationPromptId, activeShotId)) {
             resultView = resultKind(preferred); previewResult = preferred;
             video.pause(); image.hidden = true; empty.hidden = true; video.hidden = false;
             video.src = preferred.url; video.load();
@@ -4289,19 +4481,28 @@ function createWorkbench(node) {
         renderResults();
         if (changed) save();
     };
-    const refreshGeneratedResults = async () => {
-        for (const shot of shots) {
-            const promptId = String(shot.lastPromptId || "");
-            if (!promptId) continue;
-            try {
-                const history = await fetchSettledPromptHistory(promptId, null, 24);
-                await ingestHistoryVideos(history, shot, { showPreview: String(shot.id) === String(activeShotId) });
-            } catch (error) {
-                console.warn(`分镜“${shot.title || "未命名"}”结果同步失败`, error);
+    let resultRefreshBusy = false;
+    const refreshGeneratedResults = async (pendingOnly = false) => {
+        if (resultRefreshBusy) return;
+        resultRefreshBusy = true;
+        try {
+            const pending = new Map(generationRuns.filter(run => !run.delivered).map(run => [run.promptId, run.shotId]));
+            if (!pendingOnly) shots.forEach(shot => { if (shot.lastPromptId) pending.set(shot.lastPromptId, shot.id); });
+            for (const [promptId, shotId] of pending) {
+                const shot = shots.find(item => String(item.id) === String(shotId));
+                if (!promptId || !shot) continue;
+                try {
+                    const history = await fetchSettledPromptHistory(promptId, null, 1);
+                    await ingestHistoryVideos(history, shot, { showPreview: true });
+                } catch (error) { console.warn(`分镜“${shot.title || "未命名"}”结果同步失败`, error); }
             }
-        }
-        await reconcileStoredResultNames();
+            if (!pendingOnly) await reconcileStoredResultNames();
+        } finally { resultRefreshBusy = false; }
     };
+    const resultDeliveryTimer = setInterval(() => {
+        if (root.isConnected && generationRuns.some(run => !run.delivered)) void refreshGeneratedResults(true);
+    }, 3000);
+
     const recoverPreviousShotOutput = async (shot) => {
         if (!shot) return null;
         if (shot.successfulOutput?.filename && await outputRecordExists(shot.successfulOutput)) {
@@ -4579,7 +4780,7 @@ function createWorkbench(node) {
     };
     const injectPostProcessingPipeline = (prompt) => {
         runtime.injectedNodeTypes = new Map();
-        if (!faceRepairSettings.enabled) return prompt;
+        if (!faceRepairSettings.enabled || faceRepairSettings.method === "h3") return prompt;
         const nodes = prompt?.output;
         if (!nodes || typeof nodes !== "object") throw new Error("无法读取当前工作流，不能安装视频修复链路");
         const workbenchId = String(node.id);
@@ -4835,6 +5036,136 @@ function createWorkbench(node) {
             } catch {}
         }, 1000);
     });
+    const mangaQueueOwner = `${continuityCacheNamespace}:${node.id}`;
+    const backendTaskRequest = async (path, payload = null) => {
+        const response = await api.fetchApi(path, payload === null ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || `后台任务请求失败（HTTP ${response.status}）`);
+        return data;
+    };
+    const backendDelivered = new Set();
+    let backendDisplayedPrompt = "";
+    let backendObserver = false;
+    let taskRecovery = Promise.resolve();
+    const taskResumeButton = document.createElement("button"); taskResumeButton.type = "button";
+    taskResumeButton.textContent = "继续未完成任务"; taskResumeButton.hidden = true;
+    q("[data-generate]").before(taskResumeButton);
+    const applyMangaTask = async task => {
+        if (!root.isConnected || node._xveWorkbench !== root) return;
+        mangaTaskId = task.id;
+        const active = !["done", "error", "stopped", "interrupted"].includes(task.status);
+        taskResumeButton.hidden = active || task.status === "done";
+        for (const job of task.jobs || []) {
+            if (!job.promptId) continue;
+            const shot = shots.find(s => String(s.id) === String(job.shotId)); if (!shot) continue;
+            const old = generationRuns.find(r => r.promptId === job.promptId);
+            runtime.injectedNodeTypes ??= new Map();
+            Object.entries(job.run.inputs.prompt || {}).forEach(([id, n]) => runtime.injectedNodeTypes.set(id, n.class_type));
+            if (!old) generationRuns.push(structuredClone(job.run));
+            else Object.assign(old, structuredClone(job.run), { delivered: old.delivered, deliveredNodeIds: old.deliveredNodeIds });
+            if (active || !shot.lastPromptId || shot.lastPromptId === job.promptId) shot.lastPromptId = job.promptId;
+            if ((job.status === "done" || job.records?.length) && !backendDelivered.has(job.promptId)) {
+                try {
+                    const history = { prompt: [0, job.promptId, job.run.inputs.prompt], outputs: job.historyOutputs || {}, status: { status_str: "success" } };
+                    const { stageOutputs } = await ingestHistoryVideos(history, shot, { showPreview: true });
+                    if (stageOutputs.size) {
+                        backendDelivered.add(job.promptId);
+                        if (job.status === "done" && shot.lastPromptId === job.promptId) {
+                            shot.successfulOutput = { ...shot.lastOutput }; shot.status = "done";
+                            shot.successfulLatentCache = job.cacheKey ? { key: job.cacheKey, promptId: job.promptId } : null;
+                            shot.completedAt = job.completedAt; shot.generationElapsedMs = job.completedAt - job.startedAt;
+                        }
+                    }
+                } catch (error) {
+                    // Queue advancement belongs to the server. A failed preview,
+                    // metadata read or UI update must not stop this observer.
+                    // Do not mark delivery complete: the next snapshot retries it.
+                    console.warn("分镜成品同步暂时失败，后台生成继续；下次状态同步重试", job.promptId, error);
+                }
+            }
+        }
+        const index = task.jobs.findIndex(j => ["queued", "running", "saving"].includes(j.status));
+        if (index >= 0) {
+            const job = task.jobs[index]; runtime.currentBatch = { index, total: task.jobs.length, promptId: job.promptId, cacheKey: job.cacheKey };
+            runtime.busy = true; runtime.buttonText = "■ 停止生成"; q("[data-generate]").textContent = runtime.buttonText;
+            if (backendDisplayedPrompt !== job.promptId) {
+                backendDisplayedPrompt = job.promptId; runtime.startedAt = job.startedAt; runtime.elapsedMs = Math.max(0, Date.now() - job.startedAt);
+                activeShotId = job.shotId; renderShots(); loadShot();
+                const savedProgress = runtime.progress;
+                if (savedProgress?.promptId === String(job.promptId)) {
+                    setGenerationProgress({ ...savedProgress, batchDetail: `分镜 ${index + 1}/${task.jobs.length}` });
+                } else {
+                    setGenerationProgress({ title: "后台任务已提交", actionDetail: job.title, batchDetail: `分镜 ${index + 1}/${task.jobs.length}`, percent: index / task.jobs.length * 100, phase: "prepare", phasePercent: 0 });
+                }
+            }
+        }
+        renderResults(); save();
+    };
+    const watchMangaTask = async initial => {
+        let task = initial; let failures = 0; let deliveryRetries = 0;
+        while (true) {
+            await applyMangaTask(task);
+            if (!root.isConnected || node._xveWorkbench !== root) return task;
+            // There is no next polling snapshot after the final shot completes.
+            // Retry only UI delivery of its verified files, never the generation.
+            const pendingDelivery = task.status === "done" && task.jobs.some(job => job.status === "done"
+                && job.promptId && !backendDelivered.has(job.promptId)
+                && shots.some(shot => String(shot.id) === String(job.shotId)));
+            if (pendingDelivery && deliveryRetries < 3) {
+                deliveryRetries += 1;
+                setGenerationProgress({ title: "成品已保存，正在同步视频列表", actionDetail: `重试 ${deliveryRetries}/3`,
+                    batchDetail: `分镜 ${task.jobs.length}/${task.jobs.length}`, percent: 100, phase: "save", phasePercent: 100 });
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                continue;
+            }
+            if (["done", "error", "stopped", "interrupted"].includes(task.status)) return task;
+            await new Promise(resolve => setTimeout(resolve, 1200));
+            try { task = await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(task.id)}`); failures = 0; }
+            catch (error) {
+                // The backend owns advancement; losing this observer does not stop sampling.
+                failures += 1;
+                if (failures === 3) setGenerationProgress({ title: "重新连接后台任务", actionDetail: "生成队列继续运行，正在恢复状态", phase: "prepare", phasePercent: null });
+                if (failures >= 30) throw new Error("后台任务状态暂时无法连接，任务已保存；重新打开工作台可恢复查看。");
+            }
+        }
+    };
+    const observeRecoveredTask = async task => {
+        if (backendObserver || !root.isConnected || node._xveWorkbench !== root) return;
+        backendObserver = true; runtime.busy = true; startGenerationClock(); backendDisplayedPrompt = "";
+        try {
+            const final = await watchMangaTask(task);
+            if (!root.isConnected || node._xveWorkbench !== root) return;
+            runtime.busy = false; runtime.externalBusy = false; runtime.cancelRequested = false; runtime.currentBatch = null; stopGenerationClock();
+            runtime.buttonText = "▶ 开始生成"; q("[data-generate]").disabled = false; q("[data-generate]").textContent = runtime.buttonText;
+            const done = final.jobs.filter(j => j.status === "done").length;
+            setGenerationProgress({ title: final.status === "done" ? "全部完成" : final.status === "stopped" ? "已停止" : "任务已中断", actionDetail: final.error || "", batchDetail: `分镜 ${done}/${final.jobs.length}`, percent: done / final.jobs.length * 100, phase: final.status === "done" ? "done" : "prepare", phasePercent: 0 });
+            save();
+        } catch (error) { showDirectorError(error); }
+        finally { backendObserver = false; }
+    };
+    const recoverMangaTask = async () => {
+        try {
+            const task = await backendTaskRequest(`/xiantu/video-editor/tasks?owner=${encodeURIComponent(mangaQueueOwner)}`);
+            if (!task.id || !root.isConnected || node._xveWorkbench !== root) return;
+            await applyMangaTask(task);
+            if (!["done", "error", "stopped", "interrupted"].includes(task.status)) void observeRecoveredTask(task);
+            else {
+                runtime.busy = false; runtime.externalBusy = false; runtime.cancelRequested = false;
+                stopGenerationClock(); runtime.currentBatch = null; runtime.buttonText = "▶ 开始生成";
+                q("[data-generate]").disabled = false; q("[data-generate]").textContent = runtime.buttonText;
+                const done = task.jobs.filter(j => j.status === "done").length;
+                setGenerationProgress({ title: task.status === "done" ? "全部完成" : "任务已停止，可继续未完成镜头", actionDetail: "", batchDetail: `分镜 ${done}/${task.jobs.length}`, percent: done / task.jobs.length * 100, phase: task.status === "done" ? "done" : "prepare", phasePercent: 0 });
+            }
+        } catch (error) { console.warn("漫剧后台任务恢复失败", error); }
+    };
+    taskResumeButton.onclick = async () => {
+        try {
+            if (runtime.busy || !mangaTaskId) return;
+            const task = await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}/resume`, {});
+            void observeRecoveredTask(task);
+        } catch (error) { showDirectorError(error); }
+    };
+
     const startGenerate = async () => {
         showDirectorError();
         if (runtime.busy) return;
@@ -4857,6 +5188,7 @@ function createWorkbench(node) {
         button.title = "";
         setGenerationProgress({ title: "初始化任务", actionDetail: `共 ${jobs.length} 个分镜`, batchDetail: `分镜 0/${jobs.length}`, percent: 0, phase: "prepare", phasePercent: 0, traceKey: "internal:init" });
         try {
+            const preparedJobs = [];
             for (let index = 0; index < jobs.length; index += 1) {
                 if (runtime.cancelRequested) throw new Error("用户停止生成");
                 const shot = jobs[index];
@@ -4871,6 +5203,8 @@ function createWorkbench(node) {
                 const preparationSteps = 18;
                 await reportPreparationStep(1, preparationSteps, "读取分镜任务", shot.title || `分镜 ${index + 1}`);
                 activeShotId = shot.id;
+                // Bind the visible editor to this shot before any asynchronous optimization.
+                renderShots(); loadShot();
                 await promptOptimizer.beforeGenerate(shot, (detail) => setGenerationProgress({
                     title: "优化提示词", actionDetail: [detail.stage, detail.detail].filter(Boolean).join(" · "),
                     batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(1),
@@ -4891,8 +5225,10 @@ function createWorkbench(node) {
                 const usesContextContinuation = Boolean(shot.inheritPrevious) && (shot.mode !== "frames" || useLatentContinuation);
                 shot.contextTrimFrames = usesContextContinuation ? continuityOverlapFrames : 0;
                 await reportPreparationStep(7, preparationSteps, "写入承接参数", shot.inheritPrevious ? (usesContextContinuation ? `取上一分镜末尾 ${shot.contextTrimFrames} 帧作为 H3 原生上下文` : "取上一分镜最后一帧作为首帧") : "不使用承接");
-                const generationAssets = effectiveAssetsForShot(shot);
-                const previousOutput = shot.inheritPrevious ? await recoverPreviousShotOutput(previous) : null;
+                const generationAssets = creationAssets(effectiveAssetsForShot(shot), assetList, shot);
+                const deferredPrevious = Boolean(shot.inheritPrevious && preparedJobs.some(job => job.shotId === previous?.id));
+                const previousOutput = deferredPrevious ? { filename: "__xiantu_deferred__.mp4", type: "output", subfolder: "" } : shot.inheritPrevious ? await recoverPreviousShotOutput(previous) : null;
+                const previousForExecution = deferredPrevious ? { ...previous, lastOutput: previousOutput, successfulOutput: previousOutput } : previous;
                 const needsPreviousVideo = Boolean(shot.inheritPrevious);
                 if (needsPreviousVideo && !previousOutput?.filename) {
                     throw new Error(`${shot.title || `分镜 ${position + 1}`} 要承接上一分镜，但上一分镜还没有已保存的成功输出`);
@@ -4930,6 +5266,8 @@ function createWorkbench(node) {
                     seconds: Number(shot.seconds || 5),
                     inheritPrevious: Boolean(shot.inheritPrevious),
                     referenceSize: shot.referenceSize === "max" ? "max" : "match",
+                    keyframes: structuredClone(shot.keyframes || []),
+                    faceReferenceIds: { ...(shot.faceReferenceIds || {}) },
                     sequenceNumber: position + 1,
                     previousOutput: needsPreviousVideo ? executionRecord(previousOutput) : null,
                 };
@@ -4955,6 +5293,7 @@ function createWorkbench(node) {
                         type: String(asset.type || ""),
                         sourceType: String(asset.sourceType || "input"),
                         contentHash: String(asset.sourceContentHash || asset.contentHash || ""),
+                        voiceAssetId: String(asset.voiceAssetId || ""), voiceOnly: Boolean(asset.voiceOnly), keyframeOnly: Boolean(asset.keyframeOnly),
                     })),
                 };
                 // Old backends locate a previous video by list position. They
@@ -4983,9 +5322,10 @@ function createWorkbench(node) {
                 injectWorkflowSeed(graphPrompt, shotSeed, node.id);
                 await reportPreparationStep(13, preparationSteps, "序列化工作流", `${Object.keys(graphPrompt?.output || {}).length} 个执行节点`);
                 await reportPreparationStep(14, preparationSteps, "安装承接链路", shot.inheritPrevious ? (usesContextContinuation ? `${shot.contextTrimFrames} 帧 H3 原生上下文承接` : "最后一帧首帧承接") : "无需承接，保持原工作流");
-                const continuityPrompt = injectContinuationPipeline(graphPrompt, shot, previous, useLatentContinuation);
+                const continuityPrompt = injectContinuationPipeline(graphPrompt, shot, previousForExecution, useLatentContinuation);
                 await reportPreparationStep(15, preparationSteps, "安装人脸修复链路", faceRepairSettings.enabled ? "远景人脸修复已接入" : "人脸修复未开启");
                 const prompt = injectEncoderCompatibility(injectPostProcessingPipeline(continuityPrompt), generationResolution);
+                injectH3FaceRefinement(prompt, node.id, faceRepairSettings, fullEditorState, shotSeed);
                 await reportPreparationStep(16, preparationSteps, "写入后处理参数", faceRepairSettings.enabled ? "人脸检测、修复和输出参数" : "保持原始生成结果");
                 prompt.workflow ??= {};
                 prompt.workflow.extra ??= {};
@@ -5006,54 +5346,18 @@ function createWorkbench(node) {
                         promptNode.inputs.save_output = true;
                     }
                 });
-                await reportPreparationStep(18, preparationSteps, "提交工作流", "正在发送到 ComfyUI");
-                const response = await api.queuePrompt(0, prompt);
-                if (!response?.prompt_id) throw new Error("ComfyUI 没有返回 prompt_id");
-                runtime.currentBatch.promptId = String(response.prompt_id);
-                shot.status = "running";
-                shot.lastPromptId = String(response.prompt_id);
-                save();
-                const historyPromise = waitForPrompt(response.prompt_id, ({ phase, value = 0, max = 1, node = "", queueState = "", position = 0, ahead = 0 }) => {
-                    if (phase === "queued") {
-                        const queuedTitle = queueState === "pending" ? "工作流排队中" : queueState === "running" ? "ComfyUI 正在启动工作流" : "工作流已提交";
-                        const queuedDetail = queueState === "pending"
-                            ? (ahead > 0 ? `队列第 ${position} 位 · 前面 ${ahead} 个任务` : "即将进入运行队列")
-                            : queueState === "running" ? "正在检查缓存并准备执行节点" : "正在同步调度状态";
-                        setGenerationProgress({ title: queuedTitle, actionDetail: queuedDetail, batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(8), phase: "prepare", phasePercent: null, traceKey: `internal:${index}:queue:${queueState}`, traceLabel: queuedTitle });
-                        return;
-                    }
-                    const info = executionNodeInfo(node);
-                    runtime.buttonText = "■ 停止生成";
-                    button.textContent = runtime.buttonText;
-                    if (phase === "cached") {
-                        setGenerationProgress({ title: `读取${info.action}缓存`, actionDetail: "", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(12), phase: "load", phasePercent: null, traceKey: `cached:${node}`, traceLabel: `缓存 ${info.action}` });
-                    } else if (phase === "executed") {
-                        setGenerationProgress({ title: `${info.action}完成`, actionDetail: "", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(actionStageRange(info.action)[0] + actionStageRange(info.action)[1]), phase: inferProgressPhase(info.action), phasePercent: 100, traceKey: `executed:${node}`, traceLabel: `${info.action}完成` });
-                    } else reportExecutionNode(node, phase === "progress" ? value : null, phase === "progress" ? max : null);
-                });
-                setGenerationProgress({ title: "提交工作流完成", actionDetail: "ComfyUI 已接收", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(8), phase: "prepare", phasePercent: 100, traceKey: `internal:${index}:submitted` });
-                const history = await historyPromise;
-                shot.lastPromptId = String(response.prompt_id);
-                setGenerationProgress({ title: "读取生成结果", actionDetail: "解析本次任务输出", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(99), phase: "save", phasePercent: 30, traceKey: `internal:${index}:history` });
-                setGenerationProgress({ title: "整理最终文件名", actionDetail: "保留最终视频并同步预览", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(99.4), phase: "save", phasePercent: 60, traceKey: `internal:${index}:filename` });
-                const { stageOutputs } = await ingestHistoryVideos(history, shot, { showPreview: true });
-                if (!stageOutputs.size) throw new Error("当前分镜没有成功的视频输出，未更新续接缓存");
-                shot.successfulOutput = { ...shot.lastOutput };
-                shot.successfulLatentCache = runtime.currentBatch.cacheKey
-                    ? { key: runtime.currentBatch.cacheKey, promptId: String(response.prompt_id) } : null;
-                shot.completedAt = Date.now();
-                shot.generationElapsedMs = runtime.startedAt ? Math.max(0, Date.now() - runtime.startedAt) : runtime.elapsedMs;
-                shot.status = "done";
-                if (stageOutputs.size) setGenerationProgress({ title: "更新视频列表", actionDetail: "视频已实时写入列表和预览窗口", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(99.7), phase: "save", phasePercent: 85, traceKey: `internal:${index}:results` });
-                save();
-                if (runtime.cancelRequested) throw new Error("用户停止生成");
-                setGenerationProgress({ title: "完成", actionDetail: shot.title || `分镜 ${position + 1}`, batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: (index + 1) / jobs.length * 100, phase: "done", phasePercent: 100 });
-                if (index < jobs.length - 1 && (index + 1) % cleanupSettings.every === 0) {
-                    setGenerationProgress({ title: "卸载", actionDetail: "缓存/显存/模型", batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: (index + 1) / jobs.length * 100, phase: "load", phasePercent: null });
-                    await cleanupResources();
-                    setGenerationProgress({ title: "准备", actionDetail: "下一分镜", batchDetail: `分镜 ${index + 2}/${jobs.length}`, percent: (index + 1) / jobs.length * 100, phase: "prepare", phasePercent: null });
-                }
+                await reportPreparationStep(18, preparationSteps, "保存任务快照", "本镜准备完成，等待整批提交到后台");
+                const run = await generationRecord(prompt, node.id, shot.id, executionState);
+                preparedJobs.push({ shotId: String(shot.id), title: String(shot.title), graph: prompt, run,
+                    previousShotId: deferredPrevious ? String(previous.id) : "", cacheKey: String(runtime.currentBatch.cacheKey || "") });
             }
+            if (runtime.cancelRequested) throw new Error("用户停止生成");
+            const task = await backendTaskRequest("/xiantu/video-editor/tasks", { owner: mangaQueueOwner, jobs: preparedJobs, clientId: api.clientId || "", cleanup: cleanupSettings });
+            mangaTaskId = task.id; save();
+            if (runtime.cancelRequested) await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}/stop`, {});
+            const completedTask = await watchMangaTask(task);
+            if (!root.isConnected || node._xveWorkbench !== root) return;
+            if (completedTask.status !== "done") throw new Error(completedTask.error || (completedTask.status === "stopped" ? "用户停止生成" : "后台任务已中断，可继续未完成镜头"));
             runtime.buttonText = "全部完成";
             button.textContent = runtime.buttonText;
             setGenerationProgress({ title: "完成", actionDetail: "全部分镜", batchDetail: `分镜 ${jobs.length}/${jobs.length}`, percent: 100, phase: "done", phasePercent: 100 });
@@ -5079,6 +5383,7 @@ function createWorkbench(node) {
                 setGenerationProgress({ title: `生成失败：${failureMessage}`, actionDetail: "", batchDetail: `分镜 ${done}/${jobs.length}`, percent: done / Math.max(1, jobs.length) * 100, phase: "prepare", phasePercent: 0 });
             }
         } finally {
+            if (!root.isConnected || (node._xveWorkbench && node._xveWorkbench !== root)) return;
             stopGenerationClock();
             activeShotId = shots.some((shot) => shot.id === originalShotId) ? originalShotId : shots[0].id;
             renderShots(); loadShot(); renderResults(); save();
@@ -5091,7 +5396,14 @@ function createWorkbench(node) {
         }
     };
     const generateOrCancel = async () => {
-        if (!runtime.busy) return startGenerate();
+        if (!runtime.busy) {
+            // Opening the editor starts an asynchronous read of the old batch.
+            // Settle it before a new batch can claim the shared runtime, so its
+            // late response cannot clear the new prompt/optimization state.
+            await taskRecovery;
+            if (!root.isConnected || node._xveWorkbench !== root || runtime.busy) return;
+            return startGenerate();
+        }
         if (runtime.cancelRequested) return;
         runtime.cancelRequested = true;
         const stoppingCleanup = Boolean(cleanupController);
@@ -5105,7 +5417,7 @@ function createWorkbench(node) {
             const optimizing = promptOptimizer.isBusy();
             await promptOptimizer.cancel();
             if (optimizing && !runtime.currentBatch?.promptId) return;
-            await api.fetchApi("/interrupt", { method: "POST" });
+            if (mangaTaskId) await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}/stop`, {});
         } catch (error) {
             console.warn("停止当前 ComfyUI 任务失败，批量队列仍会停止", error);
         }
@@ -5119,34 +5431,30 @@ function createWorkbench(node) {
     root.querySelectorAll("[data-result-tab]").forEach((tab) => tab.onclick = () => { resultView = tab.dataset.resultTab; renderResults(); save(); });
     q("[data-result-folder]").onclick = () => openOutputFolder().catch((error) => { q("[data-result-folder]").title = String(error.message || error); });
     q("[data-result-merge]").onclick = async () => {
-        const mergeKind = resultView === "before" ? "before" : resultView === "after" ? "after" : "";
-        if (!mergeKind) { q("[data-result-merge]").title = "请先切换到“放大前”或“放大后”列表"; return; }
-        const resultForShot = (shotId) => [...results].reverse().find((result) => String(result.shotId) === String(shotId) && resultKind(result) === mergeKind && result.filename);
-        const videoLayout = timelineLayout();
-        if (!videoLayout.length) { q("[data-result-merge]").title = "视频时间线没有可导出的片段"; return; }
-        const missing = videoLayout.find(({ segment }) => !resultForShot(segment.shotId));
-        if (missing) { q("[data-result-merge]").title = "时间线中有分镜尚未生成当前列表对应的视频"; return; }
-        const audioLayout = audioTimelineLayout(videoLayout);
-        const { width, height } = resolutionFor();
-        const recordOf = (result) => ({ filename: result.filename, subfolder: result.subfolder || "", type: result.type || "output" });
-        const timelinePayload = {
-            width, height, fps: resolutionState.fps,
-            video: videoLayout.map(({ segment, duration, overlap }) => ({ record: recordOf(resultForShot(segment.shotId)), sourceStart: editSegmentBounds(segment).sourceStart, duration, overlap })),
-            audio: audioLayout.map(({ segment, duration, start, sourceStart }) => ({ record: recordOf(resultForShot(segment.shotId)), sourceStart, duration, timelineStart: start, muted: segment.muted, volume: segment.volume, fadeIn: segment.fadeIn, fadeOut: segment.fadeOut })),
-        };
         const button = q("[data-result-merge]");
-        button.disabled = true; button.textContent = "剪辑导出中";
+        const mergeKind = resultView;
+        const videos = selectedMergeVideos(results, mergeKind, shots);
+        if (!videos.length) { showDirectorError(new Error("请在放大前或放大后列表勾选要合并的视频")); return; }
+        button.disabled = true; button.textContent = "合并中…";
         try {
-            const response = await api.fetchApi("/xiantu/video-editor/merge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeline: timelinePayload }) });
+            const response = await api.fetchApi("/xiantu/video-editor/merge", {
+                method: "POST", headers: { "Content-Type": "application/json" }, timeoutMs: null,
+                body: JSON.stringify({ stage: mergeKind, videos: videos.map(result => ({
+                    filename: result.filename, subfolder: result.subfolder || "", type: result.type || "output", stage: mergeKind,
+                })) }),
+            });
             const payload = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(payload.error || "剪辑导出失败");
+            if (!response.ok) throw new Error(payload.error || "合并失败");
             const url = api.apiURL(`/view?${new URLSearchParams({ filename: payload.filename, subfolder: payload.subfolder || "", type: payload.type || "output" }).toString()}`);
-            const mergedDuration = Number(payload.duration || videoLayout.reduce((maximum, item) => Math.max(maximum, item.end), 0));
-            results.push({ shotId: "", name: payload.filename.replace(/\.mp4$/i, ""), filename: payload.filename, subfolder: payload.subfolder || "", type: payload.type || "output", url, duration: mergedDuration, actualDuration: mergedDuration, resolution: `${width} × ${height}`, created: new Date().toLocaleString(), selected: false, merged: true });
+            const mergedDuration = Number(payload.duration) || videos.reduce((sum, result) => sum + (Number(result.actualDuration || result.duration) || 0), 0);
+            results.push({ shotId: "", name: payload.filename.replace(/\.mp4$/i, ""), filename: payload.filename,
+                subfolder: payload.subfolder || "", type: payload.type || "output", url, duration: mergedDuration,
+                actualDuration: mergedDuration, resolution: videos[0].resolution || "", created: new Date().toLocaleString(),
+                selected: false, merged: true, stage: "merged", mergeStage: mergeKind });
             resultView = "merged";
             renderResults(); save();
-        } catch (error) { button.title = String(error?.message || error); }
-        finally { button.disabled = false; button.textContent = "▦ 导出成片"; }
+        } catch (error) { showDirectorError(error); }
+        finally { button.disabled = false; button.textContent = "▦ 合并"; }
     };
     const setTimelineScale = (value) => { timelineScale = Math.max(20, Math.min(100, Number(value) || 38)); renderTimeline(); save(); };
     q("[data-edit-split]").onclick = splitSelectedVideoSegment;
@@ -5234,6 +5542,7 @@ function createWorkbench(node) {
         video.pause();
         clearInterval(hardwareTimer);
         clearInterval(selfLiftCompatibilityTimer);
+        clearInterval(resultDeliveryTimer);
         clearInterval(generationElapsedTimer);
         runtime.listeners.delete(renderGenerationProgress);
         runtime.resultListeners.delete(receiveGeneratedResults);
@@ -5286,6 +5595,10 @@ function createWorkbench(node) {
         }
     });
 
+    creationFeatures = mountCreationFeatures({ root, api, getAssets: () => assetList, getShot: activeShot, getShots: () => shots,
+        onChange: () => { renderAssets(); renderShots(); renderTimeline(); save(); }, onError: showDirectorError, uploadMedia, makeId,
+        openAudioLibrary: callback => openLibrary(callback), openImageLibrary: callback => openLibrary(null, callback) });
+    taskRecovery = new Promise(resolve => setTimeout(resolve, 0)).then(recoverMangaTask);
     renderSigmaGroups(); syncContinuityUI(); renderShots(); loadShot(); renderResults(); syncEditToolbar(); save();
     refreshSelfLiftCompatibility();
     selfLiftCompatibilityTimer = setInterval(refreshSelfLiftCompatibility, 1000);

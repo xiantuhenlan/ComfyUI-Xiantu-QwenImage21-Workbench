@@ -637,6 +637,8 @@ def _run_optimizer(payload):
                 "Apply the director_context camera request, composition, aspect ratio, timing, and enabled LoRA purposes without printing irrelevant sampler settings. Never invent a material or claim to hear audio. "
                 "For audio references, preserve the alias and state its intended voice/sound role. Return only one final, "
                 f"production-ready {output_label} prompt with timing that stays inside the target duration. Return exactly one prompt in the selected output language. No alternate-language copy, Markdown, or commentary. "
+                "The director context's voice_bindings are authoritative Picture-to-Audio associations; keep each voice with that character, including across shots. "
+                "Guide frames are timed composition/action evidence, not additional numbered Picture references; preserve their shot-local times and never rename the character reference tags to include them. "
                 "Write each section heading on its own line and fill its body. Never return only headings, labels, or a blank schema. "
                 "Keep the user's concrete subjects, actions, objects, and scene requirements in the visual timeline; elaborate them instead of replacing them with protocol labels. "
                 f"The selected output language is {output_label}; this overrides the guide's English-body default, while field names remain unchanged."
@@ -652,6 +654,10 @@ def _run_optimizer(payload):
                 item for item in materials if str(item.get("kind") or "").lower() == "audio"
             ]
             user_content.extend(_optimizer_media_content(media_materials))
+            guide_frames = payload.get("guide_frames")
+            if mmproj_name and isinstance(guide_frames, list):
+                guides = [dict(item) for item in guide_frames if isinstance(item, dict)]
+                user_content.extend(_optimizer_media_content(guides))
             if mmproj_name and continuation_evidence:
                 evidence = dict(continuation_evidence)
                 evidence["alias"] = "Previous-shot continuation evidence"

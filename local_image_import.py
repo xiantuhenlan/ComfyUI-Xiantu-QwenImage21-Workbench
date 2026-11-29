@@ -1240,9 +1240,11 @@ async def video_editor_merge(request):
         payload = await request.json()
         timeline = payload.get("timeline") if isinstance(payload, dict) else None
         records = payload.get("videos") if isinstance(payload, dict) else None
+        stage = payload.get("stage") if isinstance(payload, dict) else None
     except Exception:
         timeline = None
         records = None
+        stage = None
     if isinstance(timeline, dict):
         try:
             return await asyncio.to_thread(_render_video_editor_timeline, timeline)
@@ -1272,7 +1274,10 @@ async def video_editor_merge(request):
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         except Exception:
             return _error("未找到 FFmpeg，无法合并视频", status=500)
-    target_dir = output_root / "短剧-漫剧" / "合并成品"
+    subfolder = "短剧-漫剧/合并成品"
+    if stage in ("before", "after"):
+        subfolder += "/" + ("放大前" if stage == "before" else "放大后")
+    target_dir = output_root / subfolder
     target_dir.mkdir(parents=True, exist_ok=True)
     index = 1
     while (target_dir / f"成品-{index:03d}.mp4").exists():
@@ -1287,12 +1292,9 @@ async def video_editor_merge(request):
         completed = await asyncio.to_thread(
             subprocess.run,
             [
-                ffmpeg, "-y", "-fflags", "+genpts", "-f", "concat", "-safe", "0",
+                ffmpeg, "-y", "-f", "concat", "-safe", "0",
                 "-i", str(list_file), "-map", "0:v:0", "-map", "0:a?",
-                "-vf", "fps=24", "-c:v", "libx264", "-preset", "medium",
-                "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                "-ar", "48000", "-movflags", "+faststart", "-avoid_negative_ts",
-                "make_zero", str(target),
+                "-c", "copy", str(target),
             ],
             capture_output=True, text=True, timeout=3600, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False,
         )
@@ -1304,7 +1306,7 @@ async def video_editor_merge(request):
     return web.json_response({
         "ok": True,
         "filename": target.name,
-        "subfolder": "短剧-漫剧/合并成品",
+        "subfolder": subfolder,
         "type": "output",
     })
 
