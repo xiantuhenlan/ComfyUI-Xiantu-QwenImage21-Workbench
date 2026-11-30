@@ -27,7 +27,7 @@ for(const recoveredStatus of ['done','running']) await test('late initial '+reco
   applyMangaTask:async()=>{},observeRecoveredTask:()=>{observed++;runtime.busy=true;},mangaQueueOwner:'owner',mangaTaskId:'',
   q:()=>button,stopGenerationClock(){},setGenerationProgress(){},console:quiet,
   startGenerate:async()=>{started++;runtime.busy=true;runtime.currentBatch={index:1,cacheKey:"second-shot"};},promptOptimizer:{isBusy:()=>false,cancel:async()=>{}},cleanupController:null};
- vm.createContext(context);vm.runInContext(recover+generate+';globalThis.begin=generateOrCancel;globalThis.restore=recoverMangaTask;',context);
+ Object.assign(context,{taskResumeButton:context.taskResumeButton||{},completeSequentialJob:context.completeSequentialJob||(()=>{}),hasSequentialRemainder:context.hasSequentialRemainder||(()=>false)});vm.createContext(context);vm.runInContext(recover+generate+';globalThis.begin=generateOrCancel;globalThis.restore=recoverMangaTask;',context);
  context.taskRecovery=context.restore();
  const click=context.begin();await Promise.resolve();
  const startedWhileRecoveryPending=started;
@@ -46,7 +46,7 @@ await test('temporary first-shot result delivery failure does not stop observing
   ingestHistoryVideos:async(history,s)=>{deliveries++;if(deliveries===1)throw new Error('Fetch timeout while synchronizing video');s.lastOutput={filename:s.id+'.mp4'};return {stageOutputs:new Map([['before',s.lastOutput]])};},
   renderShots(){},loadShot(){},setGenerationProgress(){},renderResults(){},save(){},
   setTimeout:cb=>queueMicrotask(cb),backendTaskRequest:async()=>{polls++;return makeTask('done');}};
- vm.createContext(context);vm.runInContext(apply+watch+';globalThis.run=watchMangaTask;',context);
+ Object.assign(context,{taskResumeButton:context.taskResumeButton||{},completeSequentialJob:context.completeSequentialJob||(()=>{}),hasSequentialRemainder:context.hasSequentialRemainder||(()=>false)});vm.createContext(context);vm.runInContext(apply+watch+';globalThis.run=watchMangaTask;',context);
  const result=await context.run(makeTask());
  assert.equal(result.status,'done');assert.equal(polls,1);assert.equal(warnings,1);
  assert.equal(deliveries,3,'failed delivery must be retried; both shots must still be delivered');
@@ -56,13 +56,13 @@ await test('temporary first-shot result delivery failure does not stop observing
 await test('real backend execution error stays visible and is not silently skipped',async()=>{
  const failed=makeTask('error');failed.error='node sampler failed';failed.jobs[1].status='error';
  const context={root,node:{_xveWorkbench:root},applyMangaTask:async()=>{},backendTaskRequest:()=>{throw new Error('terminal task must not be resubmitted');},setTimeout:cb=>queueMicrotask(cb)};
- vm.createContext(context);vm.runInContext(watch+';globalThis.run=watchMangaTask;',context);
+ Object.assign(context,{taskResumeButton:context.taskResumeButton||{},completeSequentialJob:context.completeSequentialJob||(()=>{}),hasSequentialRemainder:context.hasSequentialRemainder||(()=>false)});vm.createContext(context);vm.runInContext(watch+';globalThis.run=watchMangaTask;',context);
  const result=await context.run(failed);assert.equal(result.status,'error');assert.equal(result.error,'node sampler failed');
 });
 await test('closing the observer does not submit a stop request',async()=>{
  const closedRoot={isConnected:false};let calls=0;
  const context={root:closedRoot,node:{_xveWorkbench:closedRoot},applyMangaTask:async()=>{},backendTaskRequest:()=>{calls++;},setTimeout:cb=>queueMicrotask(cb)};
- vm.createContext(context);vm.runInContext(watch+';globalThis.run=watchMangaTask;',context);
+ Object.assign(context,{taskResumeButton:context.taskResumeButton||{},completeSequentialJob:context.completeSequentialJob||(()=>{}),hasSequentialRemainder:context.hasSequentialRemainder||(()=>false)});vm.createContext(context);vm.runInContext(watch+';globalThis.run=watchMangaTask;',context);
  await context.run(makeTask());assert.equal(calls,0);
 });
 await test('recovered task stop clears cancellation and enables the next generation',async()=>{
@@ -71,7 +71,7 @@ await test('recovered task stop clears cancellation and enables the next generat
  const context={root,node:{_xveWorkbench:root},runtime,backendObserver:false,backendDisplayedPrompt:'',q:()=>button,
   startGenerationClock(){},stopGenerationClock(){stoppedClock++;},watchMangaTask:async()=>stopped,
   setGenerationProgress(){button.disabled=Boolean(runtime.cancelRequested);},save(){},showDirectorError:e=>{throw e;}};
- vm.createContext(context);vm.runInContext(observe+';globalThis.run=observeRecoveredTask;',context);
+ Object.assign(context,{taskResumeButton:context.taskResumeButton||{},completeSequentialJob:context.completeSequentialJob||(()=>{}),hasSequentialRemainder:context.hasSequentialRemainder||(()=>false)});vm.createContext(context);vm.runInContext(observe+';globalThis.run=observeRecoveredTask;',context);
  await context.run(stopped);
  assert.equal(runtime.cancelRequested,false);assert.equal(runtime.busy,false);assert.equal(button.disabled,false);assert.equal(stoppedClock,1);
 });
@@ -81,7 +81,7 @@ for(const permanent of [false,true]) await test('final snapshot delivery '+(perm
   ingestHistoryVideos:async(history,s)=>{if(s.id==='one'&&(++oneAttempts===1||permanent))throw new Error('temporary result delivery failure');s.lastOutput={filename:s.id+'.mp4'};return {stageOutputs:new Map([['before',s.lastOutput]])};},
   renderShots(){},loadShot(){},setGenerationProgress(){},renderResults(){},save(){},setTimeout:cb=>queueMicrotask(cb),
   backendTaskRequest:async()=>{polls++;throw new Error('must not resubmit/poll a completed generation to retry UI delivery');}};
- vm.createContext(context);vm.runInContext(apply+watch+';globalThis.run=watchMangaTask;',context);
+ Object.assign(context,{taskResumeButton:context.taskResumeButton||{},completeSequentialJob:context.completeSequentialJob||(()=>{}),hasSequentialRemainder:context.hasSequentialRemainder||(()=>false)});vm.createContext(context);vm.runInContext(apply+watch+';globalThis.run=watchMangaTask;',context);
  const result=await context.run(makeTask('done'));assert.equal(result.status,'done');assert.equal(polls,0);
  assert.equal(oneAttempts,permanent?4:2);
  assert.equal(context.backendDelivered.has('p2'),true);assert.equal(context.backendDelivered.has('p1'),!permanent);

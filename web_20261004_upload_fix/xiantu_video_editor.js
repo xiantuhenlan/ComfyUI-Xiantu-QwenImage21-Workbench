@@ -1029,6 +1029,7 @@ function createWorkbench(node) {
         try { addCandidate(localStorage.getItem(editorStateStorageKey)); } catch {}
         return candidates.sort((left, right) => Number(right?.updated_at || 0) - Number(left?.updated_at || 0))[0] || {};
     })();
+    runtime.sequentialPlan ??= initialState.mangaSequentialPlan || null;
     let lastSavedUpdatedAt = Number(initialState.updated_at || 0);
     let lastSavedContent = "";
     const savedAssetRecords = Array.isArray(initialState.assets) ? initialState.assets : [];
@@ -1387,6 +1388,7 @@ function createWorkbench(node) {
             selectedAssetIds: [...selectedAssetIds],
             results,
             generationRuns,
+            mangaSequentialPlan: runtime.sequentialPlan,
             resultView,
             updated_at: lastSavedUpdatedAt,
         });
@@ -5044,6 +5046,25 @@ function createWorkbench(node) {
         return data;
     };
     const backendDelivered = new Set();
+    const completeSequentialJob = task => {
+        const plan = runtime.sequentialPlan;
+        if (!plan || task.status !== "done") return;
+        for (const job of task.jobs || []) {
+            const id = String(job.shotId);
+            if (job.status !== "done" || plan.taskIds?.[id] !== task.id || !plan.shotIds.includes(id)) continue;
+            if (!plan.completedShotIds.includes(id)) plan.completedShotIds.push(id);
+            // Continuation uses the verified output of this exact execution,
+            // even if thumbnail/list delivery temporarily failed.
+            const shot = shots.find(item => String(item.id) === id);
+            if (shot && job.preferredOutput?.filename) {
+                shot.successfulOutput = { ...job.preferredOutput };
+                shot.successfulLatentCache = job.cacheKey ? { key: job.cacheKey, promptId: job.promptId } : null;
+                shot.status = "done";
+            }
+        }
+        save();
+    };
+    const hasSequentialRemainder = () => runtime.sequentialPlan?.shotIds.some(id => !runtime.sequentialPlan.completedShotIds.includes(id));
     let backendDisplayedPrompt = "";
     let backendObserver = false;
     let taskRecovery = Promise.resolve();
@@ -5054,7 +5075,7 @@ function createWorkbench(node) {
         if (!root.isConnected || node._xveWorkbench !== root) return;
         mangaTaskId = task.id;
         const active = !["done", "error", "stopped", "interrupted"].includes(task.status);
-        taskResumeButton.hidden = active || task.status === "done";
+        taskResumeButton.hidden = active || (task.status === "done" && !hasSequentialRemainder());
         for (const job of task.jobs || []) {
             if (!job.promptId) continue;
             const shot = shots.find(s => String(s.id) === String(job.shotId)); if (!shot) continue;
@@ -5086,16 +5107,18 @@ function createWorkbench(node) {
         }
         const index = task.jobs.findIndex(j => ["queued", "running", "saving"].includes(j.status));
         if (index >= 0) {
-            const job = task.jobs[index]; runtime.currentBatch = { index, total: task.jobs.length, promptId: job.promptId, cacheKey: job.cacheKey };
+            const batchIndex = Number(task.batchIndex || 0) + index;
+            const batchTotal = Number(task.batchTotal || task.jobs.length);
+            const job = task.jobs[index]; runtime.currentBatch = { index: batchIndex, total: batchTotal, promptId: job.promptId, cacheKey: job.cacheKey };
             runtime.busy = true; runtime.buttonText = "■ 停止生成"; q("[data-generate]").textContent = runtime.buttonText;
             if (backendDisplayedPrompt !== job.promptId) {
                 backendDisplayedPrompt = job.promptId; runtime.startedAt = job.startedAt; runtime.elapsedMs = Math.max(0, Date.now() - job.startedAt);
                 activeShotId = job.shotId; renderShots(); loadShot();
                 const savedProgress = runtime.progress;
                 if (savedProgress?.promptId === String(job.promptId)) {
-                    setGenerationProgress({ ...savedProgress, batchDetail: `分镜 ${index + 1}/${task.jobs.length}` });
+                    setGenerationProgress({ ...savedProgress, batchDetail: `分镜 ${batchIndex + 1}/${batchTotal}` });
                 } else {
-                    setGenerationProgress({ title: "后台任务已提交", actionDetail: job.title, batchDetail: `分镜 ${index + 1}/${task.jobs.length}`, percent: index / task.jobs.length * 100, phase: "prepare", phasePercent: 0 });
+                    setGenerationProgress({ title: "后台任务已提交", actionDetail: job.title, batchDetail: `分镜 ${batchIndex + 1}/${batchTotal}`, percent: batchIndex / batchTotal * 100, phase: "prepare", phasePercent: 0 });
                 }
             }
         }
@@ -5134,12 +5157,17 @@ function createWorkbench(node) {
         backendObserver = true; runtime.busy = true; startGenerationClock(); backendDisplayedPrompt = "";
         try {
             const final = await watchMangaTask(task);
+            completeSequentialJob(final);
             if (!root.isConnected || node._xveWorkbench !== root) return;
             runtime.busy = false; runtime.externalBusy = false; runtime.cancelRequested = false; runtime.currentBatch = null; stopGenerationClock();
             runtime.buttonText = "▶ 开始生成"; q("[data-generate]").disabled = false; q("[data-generate]").textContent = runtime.buttonText;
             const done = final.jobs.filter(j => j.status === "done").length;
             setGenerationProgress({ title: final.status === "done" ? "全部完成" : final.status === "stopped" ? "已停止" : "任务已中断", actionDetail: final.error || "", batchDetail: `分镜 ${done}/${final.jobs.length}`, percent: done / final.jobs.length * 100, phase: final.status === "done" ? "done" : "prepare", phasePercent: 0 });
             save();
+            if (final.status === "done" && hasSequentialRemainder()) {
+                backendObserver = false;
+                await startGenerate(runtime.sequentialPlan);
+            }
         } catch (error) { showDirectorError(error); }
         finally { backendObserver = false; }
     };
@@ -5148,6 +5176,9 @@ function createWorkbench(node) {
             const task = await backendTaskRequest(`/xiantu/video-editor/tasks?owner=${encodeURIComponent(mangaQueueOwner)}`);
             if (!task.id || !root.isConnected || node._xveWorkbench !== root) return;
             await applyMangaTask(task);
+            completeSequentialJob(task);
+            if (runtime.sequentialPlan && !hasSequentialRemainder()) runtime.sequentialPlan = null;
+            taskResumeButton.hidden = !hasSequentialRemainder() && task.status === "done";
             if (!["done", "error", "stopped", "interrupted"].includes(task.status)) void observeRecoveredTask(task);
             else {
                 runtime.busy = false; runtime.externalBusy = false; runtime.cancelRequested = false;
@@ -5155,25 +5186,40 @@ function createWorkbench(node) {
                 q("[data-generate]").disabled = false; q("[data-generate]").textContent = runtime.buttonText;
                 const done = task.jobs.filter(j => j.status === "done").length;
                 setGenerationProgress({ title: task.status === "done" ? "全部完成" : "任务已停止，可继续未完成镜头", actionDetail: "", batchDetail: `分镜 ${done}/${task.jobs.length}`, percent: done / task.jobs.length * 100, phase: task.status === "done" ? "done" : "prepare", phasePercent: 0 });
+                if (task.status === "done" && hasSequentialRemainder()
+                    && Object.values(runtime.sequentialPlan.taskIds || {}).includes(task.id)) void startGenerate(runtime.sequentialPlan);
             }
         } catch (error) { console.warn("漫剧后台任务恢复失败", error); }
     };
     taskResumeButton.onclick = async () => {
         try {
-            if (runtime.busy || !mangaTaskId) return;
+            if (runtime.busy) return;
+            if (hasSequentialRemainder()) {
+                const latest = mangaTaskId ? await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}`) : null;
+                if (!latest || latest.status === "done"
+                    || !Object.values(runtime.sequentialPlan.taskIds || {}).includes(latest.id)) return startGenerate(runtime.sequentialPlan);
+            }
+            if (!mangaTaskId) return;
             const task = await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}/resume`, {});
             void observeRecoveredTask(task);
         } catch (error) { showDirectorError(error); }
     };
 
-    const startGenerate = async () => {
+    const startGenerate = async (resumePlan = null) => {
         showDirectorError();
         if (runtime.busy) return;
         updatePrompt();
         applyShotFunctionSelections(activeShot());
         const originalShotId = activeShotId;
         const selected = shots.filter((shot) => shot.selected);
-        const jobs = selected.length ? selected : [activeShot()];
+        const plan = resumePlan || { shotIds: (selected.length ? selected : [activeShot()]).map(shot => String(shot.id)), completedShotIds: [], taskIds: {} };
+        plan.taskIds ??= {};
+        runtime.sequentialPlan = plan;
+        const jobs = plan.shotIds.filter(id => !plan.completedShotIds.includes(id))
+            .map(id => shots.find(shot => String(shot.id) === id)).filter(Boolean);
+        const batchTotal = plan.shotIds.length;
+        if (!jobs.length) { runtime.sequentialPlan = null; save(); return; }
+        save();
         const useAutomaticCompatibility = selfLiftCompatibility;
         const button = q("[data-generate]");
         runtime.busy = true;
@@ -5188,14 +5234,16 @@ function createWorkbench(node) {
         button.title = "";
         setGenerationProgress({ title: "初始化任务", actionDetail: `共 ${jobs.length} 个分镜`, batchDetail: `分镜 0/${jobs.length}`, percent: 0, phase: "prepare", phasePercent: 0, traceKey: "internal:init" });
         try {
-            const preparedJobs = [];
             for (let index = 0; index < jobs.length; index += 1) {
+                const preparedJobs = [];
                 if (runtime.cancelRequested) throw new Error("用户停止生成");
                 const shot = jobs[index];
+                const batchIndex = plan.shotIds.indexOf(String(shot.id));
                 if (!shot.successfulOutput && shot.status === "done" && shot.lastOutput?.filename) {
                     shot.successfulOutput = { ...shot.lastOutput };
                 }
-                runtime.currentBatch = { index, total: jobs.length, promptId: "" };
+                backendDisplayedPrompt = "";
+                runtime.currentBatch = { index: batchIndex, total: batchTotal, promptId: "" };
                 runtime.directorStagePercent = 0;
                 // The top-right timer is for the current storyboard item, not
                 // the whole batch. Reset as soon as control moves to a new item.
@@ -5207,7 +5255,7 @@ function createWorkbench(node) {
                 renderShots(); loadShot();
                 await promptOptimizer.beforeGenerate(shot, (detail) => setGenerationProgress({
                     title: "优化提示词", actionDetail: [detail.stage, detail.detail].filter(Boolean).join(" · "),
-                    batchDetail: `分镜 ${index + 1}/${jobs.length}`, percent: runtimeOverallPercent(1),
+                    batchDetail: `分镜 ${batchIndex + 1}/${batchTotal}`, percent: runtimeOverallPercent(1),
                     phase: "prepare", phasePercent: Number(detail.percent) || 0,
                 }));
                 if (runtime.cancelRequested) throw new Error("用户停止生成");
@@ -5346,41 +5394,46 @@ function createWorkbench(node) {
                         promptNode.inputs.save_output = true;
                     }
                 });
-                await reportPreparationStep(18, preparationSteps, "保存任务快照", "本镜准备完成，等待整批提交到后台");
+                await reportPreparationStep(18, preparationSteps, "保存任务快照", "只提交当前分镜，保存完成后再处理下一镜");
                 const run = await generationRecord(prompt, node.id, shot.id, executionState);
                 preparedJobs.push({ shotId: String(shot.id), title: String(shot.title), graph: prompt, run,
                     previousShotId: deferredPrevious ? String(previous.id) : "", cacheKey: String(runtime.currentBatch.cacheKey || "") });
+                if (runtime.cancelRequested) throw new Error("用户停止生成");
+                const task = await backendTaskRequest("/xiantu/video-editor/tasks", { owner: mangaQueueOwner, jobs: preparedJobs, clientId: api.clientId || "", cleanup: cleanupSettings,
+                    batch: { index: batchIndex, total: batchTotal } });
+                mangaTaskId = task.id; plan.taskIds[String(shot.id)] = task.id; save();
+                if (runtime.cancelRequested) await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}/stop`, {});
+                const completedTask = await watchMangaTask(task);
+                if (!root.isConnected || node._xveWorkbench !== root) return;
+                if (completedTask.status !== "done") throw new Error(completedTask.error || (completedTask.status === "stopped" ? "用户停止生成" : "后台任务已中断，可继续未完成镜头"));
+                completeSequentialJob(completedTask);
+                if (runtime.cancelRequested) throw new Error("用户停止生成");
             }
-            if (runtime.cancelRequested) throw new Error("用户停止生成");
-            const task = await backendTaskRequest("/xiantu/video-editor/tasks", { owner: mangaQueueOwner, jobs: preparedJobs, clientId: api.clientId || "", cleanup: cleanupSettings });
-            mangaTaskId = task.id; save();
-            if (runtime.cancelRequested) await backendTaskRequest(`/xiantu/video-editor/tasks/${encodeURIComponent(mangaTaskId)}/stop`, {});
-            const completedTask = await watchMangaTask(task);
-            if (!root.isConnected || node._xveWorkbench !== root) return;
-            if (completedTask.status !== "done") throw new Error(completedTask.error || (completedTask.status === "stopped" ? "用户停止生成" : "后台任务已中断，可继续未完成镜头"));
+            runtime.sequentialPlan = null;
+            taskResumeButton.hidden = true;
             runtime.buttonText = "全部完成";
             button.textContent = runtime.buttonText;
-            setGenerationProgress({ title: "完成", actionDetail: "全部分镜", batchDetail: `分镜 ${jobs.length}/${jobs.length}`, percent: 100, phase: "done", phasePercent: 100 });
+            setGenerationProgress({ title: "完成", actionDetail: "全部分镜", batchDetail: `分镜 ${batchTotal}/${batchTotal}`, percent: 100, phase: "done", phasePercent: 100 });
         } catch (error) {
             console.error("视频导演台顺序生成失败", error);
             const failureMessage = promptExecutionError(error).message;
-            const failedShot = jobs[runtime.currentBatch?.index] || activeShot();
-            const done = jobs.filter((item) => item.status === "done").length;
+            const failedShot = shots.find(shot => String(shot.id) === plan.shotIds[runtime.currentBatch?.index]) || activeShot();
+            const done = plan.completedShotIds.length;
             if (runtime.cancelRequested) {
                 if (failedShot && failedShot.status !== "done") failedShot.status = "stopped";
                 runtime.buttonText = "▶ 继续生成";
                 button.textContent = runtime.buttonText;
                 button.title = "";
-                setGenerationProgress({ title: "已停止，正在卸载", actionDetail: "模型、显存和缓存", batchDetail: `分镜 ${done}/${jobs.length}`, percent: done / Math.max(1, jobs.length) * 100, phase: "load", phasePercent: null });
+                setGenerationProgress({ title: "已停止，正在卸载", actionDetail: "模型、显存和缓存", batchDetail: `分镜 ${done}/${batchTotal}`, percent: done / Math.max(1, batchTotal) * 100, phase: "load", phasePercent: null });
                 void cleanupResources({ cache: true, vram: true, models: true }, false);
-                setGenerationProgress({ title: "已停止", actionDetail: "", batchDetail: `分镜 ${done}/${jobs.length}`, percent: done / Math.max(1, jobs.length) * 100, phase: "prepare", phasePercent: 0 });
+                setGenerationProgress({ title: "已停止", actionDetail: "", batchDetail: `分镜 ${done}/${batchTotal}`, percent: done / Math.max(1, batchTotal) * 100, phase: "prepare", phasePercent: 0 });
             } else {
                 if (failedShot && failedShot.status !== "done") failedShot.status = "error";
                 runtime.buttonText = "生成失败";
                 button.textContent = runtime.buttonText;
                 button.title = failureMessage;
                 showDirectorError(failureMessage);
-                setGenerationProgress({ title: `生成失败：${failureMessage}`, actionDetail: "", batchDetail: `分镜 ${done}/${jobs.length}`, percent: done / Math.max(1, jobs.length) * 100, phase: "prepare", phasePercent: 0 });
+                setGenerationProgress({ title: `生成失败：${failureMessage}`, actionDetail: "", batchDetail: `分镜 ${done}/${batchTotal}`, percent: done / Math.max(1, batchTotal) * 100, phase: "prepare", phasePercent: 0 });
             }
         } finally {
             if (!root.isConnected || (node._xveWorkbench && node._xveWorkbench !== root)) return;
@@ -5391,6 +5444,8 @@ function createWorkbench(node) {
             runtime.externalBusy = false;
             runtime.cancelRequested = false;
             runtime.currentBatch = null;
+            taskResumeButton.hidden = !hasSequentialRemainder();
+            if (root.dataset.sequentialSuspended === "true") close();
             runtime.listeners.forEach((listener) => listener(runtime.progress || generationProgress));
             setTimeout(() => { runtime.buttonText = "▶ 开始生成"; runtime.listeners.forEach((listener) => listener(runtime.progress || generationProgress)); }, 1800);
         }
@@ -5537,6 +5592,12 @@ function createWorkbench(node) {
         save();
     };
     const close = () => {
+        if (runtime.busy && runtime.sequentialPlan) {
+            video.pause();
+            root.dataset.sequentialSuspended = "true";
+            root.style.display = "none";
+            return;
+        }
         if (promptOptimizer.isBusy()) return;
         window.removeEventListener("xiantu-function-tags-changed", refreshMarkedNodes);
         video.pause();
@@ -5778,7 +5839,13 @@ app.registerExtension({
             }
         }
         const open = async () => {
-            if (node._xveWorkbench?.isConnected) return;
+            if (node._xveWorkbench?.isConnected) {
+                if (node._xveWorkbench.dataset.sequentialSuspended === "true") {
+                    delete node._xveWorkbench.dataset.sequentialSuspended;
+                    node._xveWorkbench.style.removeProperty("display");
+                }
+                return;
+            }
             await videoEditorStyleReady;
             const recoveryKey = `xiantu.video-editor.state:${location.hash || location.pathname}:${node.id}`;
             node._xveRecoveredState = await Promise.race([

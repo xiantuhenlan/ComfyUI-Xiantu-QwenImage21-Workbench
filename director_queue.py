@@ -16,6 +16,28 @@ ACTIVE = {'preparing', 'queued', 'running', 'saving'}
 TERMINAL = {'done', 'error', 'stopped', 'interrupted'}
 
 
+class QueueExecutionError(RuntimeError):
+    """The core already logged this failure; keep details without reprinting it."""
+    def __init__(self, message, details):
+        super().__init__(message)
+        self.details = copy.deepcopy(details)
+
+
+def history_error(status):
+    messages = status.get('messages') or []
+    for message in reversed(messages):
+        if not isinstance(message, (list, tuple)) or len(message) != 2:
+            continue
+        kind, detail = message
+        if kind not in {'execution_error', 'execution_interrupted'} or not isinstance(detail, dict):
+            continue
+        reason = str(detail.get('exception_message') or ('任务已中断' if kind == 'execution_interrupted' else '节点执行失败')).strip()
+        node = ' · '.join(str(detail.get(k) or '') for k in ('node_id', 'node_type') if detail.get(k))
+        return QueueExecutionError(f'节点 {node}：{reason}' if node else reason, messages)
+    return QueueExecutionError('ComfyUI 执行失败，请查看内核日志。', messages)
+
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
@@ -55,12 +77,15 @@ class TaskStore:
         return None
 
 
-def new_task(owner, jobs, client_id='', cleanup=None):
+def new_task(owner, jobs, client_id='', cleanup=None, batch=None):
     if not jobs:
         raise ValueError('没有选择生成分镜。')
     task = {'id': str(uuid.uuid4()), 'owner': str(owner), 'clientId': str(client_id or ''),
             'createdAt': time.time() * 1000, 'status': 'preparing', 'stopRequested': False,
             'cleanup': copy.deepcopy(cleanup or {}), 'jobs': copy.deepcopy(jobs)}
+    if batch:
+        task['batchIndex'] = max(0, int(batch.get('index') or 0))
+        task['batchTotal'] = max(task['batchIndex'] + 1, int(batch.get('total') or 1))
     seen = set()
     for job in task['jobs']:
         sid = str(job['shotId'])
@@ -138,7 +163,10 @@ class QueueManager:
     def snapshot(self, task):
         """A reconnect needs the exact submitted graph, not only a UI summary."""
         result = copy.deepcopy({k:v for k,v in task.items() if k != 'jobs'})
-        result['jobs'] = [copy.deepcopy({k:v for k,v in job.items() if k not in {'graph','submittedGraph'}}) for job in task['jobs']]
+        result['jobs'] = [copy.deepcopy({k:v for k,v in job.items() if k not in {'graph','submittedGraph','errorDetails'}}) for job in task['jobs']]
+        for job in result['jobs']:
+            if job.get('status') == 'done' and job.get('records'):
+                job['preferredOutput'] = copy.deepcopy(preferred_record(job))
         return result
 
     def update(self, task, status=None):
@@ -238,7 +266,7 @@ class QueueManager:
                         if status.get('status_str') == 'error':
                             job['records'] = extract_records(record, job['run']['outputs'], self.resolve)
                             job['historyOutputs'] = {str(b['nodeId']):copy.deepcopy(record.get('outputs',{}).get(str(b['nodeId']),{})) for b in job['run']['outputs']}
-                            raise RuntimeError(json.dumps(status.get('messages') or status, ensure_ascii=False))
+                            raise history_error(status)
                         if status.get('status_str') == 'success':
                             records = extract_records(record, job['run']['outputs'], self.resolve)
                             if not records:
@@ -257,7 +285,9 @@ class QueueManager:
                     await asyncio.sleep(.8)
                 if task.get('stopRequested'): break
                 config = task.get('cleanup') or {}
-                if any(config.get(k) for k in ('cache','models','vram')) and index < len(task['jobs']) - 1 and (index + 1) % max(1, int(config.get('every') or 1)) == 0:
+                batch_index = int(task.get('batchIndex') or 0) + index
+                batch_total = int(task.get('batchTotal') or len(task['jobs']))
+                if any(config.get(k) for k in ('cache','models','vram')) and batch_index < batch_total - 1 and (batch_index + 1) % max(1, int(config.get('every') or 1)) == 0:
                     try:
                         from .resource_cleanup import cleanup_idle_resources
                         await asyncio.to_thread(cleanup_idle_resources, self.server, config)
@@ -267,9 +297,13 @@ class QueueManager:
             for job in task['jobs']:
                 if job['status'] in ACTIVE:
                     job.update(status='stopped' if task.get('stopRequested') else 'error', error=str(error))
+                    if isinstance(error, QueueExecutionError): job['errorDetails'] = error.details
             task['error'] = str(error)
             self.update(task, 'stopped' if task.get('stopRequested') else 'error')
-            LOG.exception('[闲兔漫剧] 后台队列停止：%s', error)
+            if isinstance(error, QueueExecutionError):
+                LOG.error('[闲兔漫剧] 后台队列停止：%s（完整堆栈见上方内核日志）', error)
+            else:
+                LOG.exception('[闲兔漫剧] 后台队列停止：%s', error)
         finally:
             self.workers.pop(task['id'], None)
 
@@ -310,7 +344,7 @@ def register_routes():
             if previous and previous['status'] in ACTIVE:
                 previous = read(previous['id'])
                 if previous['status'] in ACTIVE: return web.json_response(manager.snapshot(previous))
-            task = new_task(owner, payload['jobs'], payload.get('clientId'), payload.get('cleanup'))
+            task = new_task(owner, payload['jobs'], payload.get('clientId'), payload.get('cleanup'), payload.get('batch'))
             # Preflight authored assets/anchors before any graph is enqueued.
             from .video_editor import _annotated_path
             from .director_features import effective_assets, keyframe_plan

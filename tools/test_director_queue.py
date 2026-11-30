@@ -2,6 +2,7 @@ import asyncio
 import copy
 import importlib.util
 import json
+import logging
 from pathlib import Path
 import sys
 import tempfile
@@ -98,4 +99,35 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
    self.assertEqual(json.loads(task['jobs'][1]['run']['inputs']['prompt']['2']['inputs']['previous_output'])['filename'],'a.mp4')
    first_id=task['jobs'][0]['promptId'];task['jobs'][1]['status']='pending';await manager.drive(task)
    self.assertEqual(task['jobs'][0]['promptId'],first_id)
+class Errors(unittest.IsolatedAsyncioTestCase):
+ async def test_kernel_error_logged_once_and_details_preserved(self):
+  messages=[['execution_start',{'prompt_id':'own'}],['execution_error',{'node_id':'280','node_type':'MiniMaxH3MemoryEfficientSageAttentionPatch','exception_message':'sageattention is not new enough\n','traceback':['CORE ORIGINAL TRACEBACK']}]]
+  graph={'output':{}}
+  job={'shotId':'1','title':'第一镜','graph':graph,'run':{'outputs':[]}}
+  class Manager(q.QueueManager):
+   async def submit(self,task,job,graph):job.update(promptId='own',status='running')
+  queue=types.SimpleNamespace(get_history=lambda pid:{pid:{'status':{'status_str':'error','messages':messages},'outputs':{}}})
+  with tempfile.TemporaryDirectory() as directory:
+   manager=Manager(q.TaskStore(directory),types.SimpleNamespace(prompt_queue=queue))
+   task=q.new_task('owner',[job])
+   with self.assertLogs(q.LOG,logging.ERROR) as capture:await manager.drive(task)
+   self.assertEqual(task['status'],'error')
+   self.assertEqual(task['error'],'节点 280 · MiniMaxH3MemoryEfficientSageAttentionPatch：sageattention is not new enough')
+   self.assertEqual(len(capture.records),1)
+   self.assertIsNone(capture.records[0].exc_info)
+   self.assertNotIn('CORE ORIGINAL TRACEBACK',capture.output[0])
+   self.assertEqual(manager.store.read(task['id'])['jobs'][0]['errorDetails'],messages)
+   self.assertNotIn('errorDetails',manager.snapshot(task)['jobs'][0])
+
+ def test_single_shot_batch_progress_and_output_version(self):
+  job={'shotId':'3','title':'第三镜','graph':{'output':{}},'run':{'outputs':[],'inputs':{'prompt':{}}}}
+  task=q.new_task('owner',[job],batch={'index':2,'total':100})
+  task['jobs'][0].update(status='done',records=[{'filename':'before.mp4','stage':'before'},{'filename':'after.mp4','stage':'after'}])
+  with tempfile.TemporaryDirectory() as directory:
+   snapshot=q.QueueManager(q.TaskStore(directory),None).snapshot(task)
+   self.assertEqual((snapshot['batchIndex'],snapshot['batchTotal']),(2,100))
+   self.assertEqual(snapshot['jobs'][0]['preferredOutput']['filename'],'after.mp4')
+   self.assertNotIn('graph',snapshot['jobs'][0])
+
+
 if __name__=='__main__':unittest.main()
