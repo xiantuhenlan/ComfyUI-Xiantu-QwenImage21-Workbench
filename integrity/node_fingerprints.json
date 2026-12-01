@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "algorithm": "SHA256",
-  "generatedAt": "2026-11-30T12:04:04.721354+00:00",
+  "generatedAt": "2026-12-01T08:07:22.434814+00:00",
   "plugin": "XiantuQwenImage21Director",
   "activeWebDirectory": "web_20261004_upload_fix",
   "nodes": {
@@ -3015,8 +3015,8 @@
       "size": 146
     },
     "CHANGELOG.md": {
-      "sha256": "aa689dc7c3f76c7091f58ca9a89049147a05a39c843cc933f6f2e43a4eb9a0cf",
-      "size": 37317
+      "sha256": "e72684810c6e704f3647e773056a8032d1d6ece2c115ffe4387ef49e6110a936",
+      "size": 37591
     },
     "LICENSE": {
       "sha256": "e6df8f0619987e25790f0721114e025679ffe8a9d6b3253eb053dc89d854192b",
@@ -3111,7 +3111,7 @@
       "size": 10221
     },
     "plugin_manifest.json": {
-      "sha256": "4c08783989f2d9eced9687c5005e59563323e9bba9938e3719a83757246a8016",
+      "sha256": "aee363d2b01cfcfc65e0e58fe4a21fcc649ab364de923e31c0447200016bd724",
       "size": 416
     },
     "pose.py": {
@@ -3119,7 +3119,7 @@
       "size": 6409
     },
     "pyproject.toml": {
-      "sha256": "58362186531b62d141fddad7bcc55929bcc9d8907b08e69dade9ca339df2e481",
+      "sha256": "3c9de422e42bfccb950a49dfa8cae7efda19dd2f6dfdf1b6e6b71a78371eb0b9",
       "size": 788
     },
     "requirements.txt": {
@@ -3275,8 +3275,8 @@
       "size": 1866
     },
     "web_20261004_upload_fix/xiantu_video_editor.css": {
-      "sha256": "5ea52a96047a61c6a5412a37591a87026cc4f83fc2793c126885991ca8258e6a",
-      "size": 128424
+      "sha256": "eae9b96b29c4697e920215989a2e7a1cca44238376ebb145efa66aa8f594213e",
+      "size": 129142
     },
     "web_20261004_upload_fix/xiantu_video_editor.js": {
       "sha256": "13cc6239c2fed163675bf5966b3981c5fd2f835257c43fddc5c984068ab42324",

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "createdAt": "2026-11-30T12:00:56.245597+00:00",
-  "reason": "Publish user-authorized 0.4.10; all node functions frozen at tested source; update release metadata and regression fixtures only",
+  "createdAt": "2026-12-01T08:07:17.577770+00:00",
+  "reason": "Publish tested thumbnail note/menu fix as 0.4.11; all node functions frozen",
   "allowedNodes": [],
   "newNodes": [],
   "protectedNodes": [
@@ -40,13 +40,8 @@
   "protectedFeatures": {},
   "allowedFiles": [
     "CHANGELOG.md",
-    "integrity/change_scope.json",
-    "integrity/node_fingerprints.json",
     "plugin_manifest.json",
-    "pyproject.toml",
-    "tools/test_director_queue.py",
-    "tools/test_manga_sequential.mjs",
-    "tools/test_manga_task_lifecycle.mjs"
+    "pyproject.toml"
   ],
   "protectedFiles": [
     ".comfyignore",
@@ -85,6 +80,7 @@
     "storyboard_result.py",
     "tools/node_integrity.py",
     "tools/test_director_features.py",
+    "tools/test_director_queue.py",
     "tools/test_manga_merge.py",
     "universal_relay.py",
     "video_continuity.py",
@@ -120,7 +116,7 @@
   "before": {
     "schema": 1,
     "algorithm": "SHA256",
-    "generatedAt": "2026-11-30T12:00:51.927411+00:00",
+    "generatedAt": "2026-12-01T08:07:13.270549+00:00",
     "plugin": "XiantuQwenImage21Director",
     "activeWebDirectory": "web_20261004_upload_fix",
     "nodes": {
@@ -3134,8 +3130,8 @@
         "size": 146
       },
       "CHANGELOG.md": {
-        "sha256": "40e8c4f421f946c954c887e6a39ce00083b1f7c1cd70c3567629c6d03526dab1",
-        "size": 36331
+        "sha256": "aa689dc7c3f76c7091f58ca9a89049147a05a39c843cc933f6f2e43a4eb9a0cf",
+        "size": 37317
       },
       "LICENSE": {
         "sha256": "e6df8f0619987e25790f0721114e025679ffe8a9d6b3253eb053dc89d854192b",
@@ -3230,16 +3226,16 @@
         "size": 10221
       },
       "plugin_manifest.json": {
-        "sha256": "4923c410b766209ccfdfb28d09684c8049bb5a57de617034ab3922498349aa2e",
-        "size": 415
+        "sha256": "4c08783989f2d9eced9687c5005e59563323e9bba9938e3719a83757246a8016",
+        "size": 416
       },
       "pose.py": {
         "sha256": "06d43d63d408af27a2387e065d8452770fd5deb4ff04ec7a92a72c831e6ee124",
         "size": 6409
       },
       "pyproject.toml": {
-        "sha256": "6c933ca2743034e25e572bd6b53167e4d26000c90694ea50d6f692a553224397",
-        "size": 787
+        "sha256": "58362186531b62d141fddad7bcc55929bcc9d8907b08e69dade9ca339df2e481",
+        "size": 788
       },
       "requirements.txt": {
         "sha256": "0cb1c864f9e08a2cf2b19288c33aee5c3664972cdede6c8c91313607f838f1cb",
@@ -3282,8 +3278,8 @@
         "size": 9717
       },
       "tools/test_director_queue.py": {
-        "sha256": "6641ae72034c136bdd90c8de173adf35c0da2a2f9817df0d2896a20d52e878bc",
-        "size": 6307
+        "sha256": "29481a18ab2dcc70274d1f1ffc440cdfe510c9066d6d42628ef8784ab991965b",
+        "size": 8603
       },
       "tools/test_manga_merge.py": {
         "sha256": "6181c1c9aa8f3080a92ea1c35d175f51c4722c345f89c99b61b099c46f24d5d5",
@@ -3394,8 +3390,8 @@
         "size": 1866
       },
       "web_20261004_upload_fix/xiantu_video_editor.css": {
-        "sha256": "5ea52a96047a61c6a5412a37591a87026cc4f83fc2793c126885991ca8258e6a",
-        "size": 128424
+        "sha256": "eae9b96b29c4697e920215989a2e7a1cca44238376ebb145efa66aa8f594213e",
+        "size": 129142
       },
       "web_20261004_upload_fix/xiantu_video_editor.js": {
         "sha256": "13cc6239c2fed163675bf5966b3981c5fd2f835257c43fddc5c984068ab42324",
