@@ -1283,11 +1283,22 @@ function createWorkbench(node) {
         if (asset.global) return shot.mode === "reference";
         return asset.shotId === shot.id;
     });
+    // Keep the complete sheet/draft intact. Only usable frame inputs consume slots.
+    const frameLimit = shot => shot.inheritPrevious ? 1 : 2;
+    const frameImages = shot => {
+        const images = effectiveAssetsForShot(shot).filter(a => a.url && a.type.startsWith("image/"));
+        return shot.inheritPrevious ? images.slice(-1) : images.slice(0, 2);
+    };
+    const freeFrameSlots = shot => frameLimit(shot) - frameImages(shot).length;
+    const inputAssets = shot => shot.mode === "frames" ? frameImages(shot) : effectiveAssetsForShot(shot);
+    const withActiveGuides = shot => shot?.mode === "frames" && shot.inheritPrevious
+        ? { ...shot, keyframes: (shot.keyframes || []).filter(k => Number(k.seconds || 0) !== 0) }
+        : shot;
     const sourceLibraryAsset = (asset) => libraryAssets.find((item) => String(item.id) === String(asset.sourceAssetId || ""));
     const assetNote = (asset) => String(sourceLibraryAsset(asset)?.note ?? asset.note ?? "").trim();
     const mentionItems = (shot = activeShot()) => {
         const counters = { image: 0, video: 0, audio: 0 };
-        return effectiveAssetsForShot(shot).map((asset) => {
+        return inputAssets(shot).map((asset) => {
             const kind = asset.type.startsWith("video/") ? "video" : asset.type.startsWith("audio/") ? "audio" : "image";
             counters[kind] += 1;
             const number = counters[kind];
@@ -1608,13 +1619,13 @@ function createWorkbench(node) {
         const typePrefix = `${activeAssetType}/`;
         const autoFirstFrame = mode === "frames" && Boolean(activeShot()?.inheritPrevious);
         const autoImageFrame = mode === "image" && Boolean(activeShot()?.inheritPrevious);
-        const modeLimit = mode === "image" ? 1 : mode === "frames" ? (autoFirstFrame ? 1 : 2) : Infinity;
+        const modeLimit = mode === "image" ? 1 : mode === "frames" ? frameLimit(activeShot()) : Infinity;
         const allVisibleAssets = assetList.filter((asset) => {
             const belongsToShot = asset.shotId === activeShotId;
             const fixedForEveryShot = mode === "reference" && asset.global;
             return !asset.voiceOnly && !asset.keyframeOnly && Boolean(asset.url) && (belongsToShot || fixedForEveryShot) && asset.type.startsWith(typePrefix);
         });
-        const visibleAssets = autoFirstFrame ? allVisibleAssets.slice(-1) : allVisibleAssets.slice(0, modeLimit);
+        const visibleAssets = mode === "frames" ? frameImages(activeShot()) : allVisibleAssets.slice(0, modeLimit);
         const labels = { image: ["参考图", "图片", "image/*"], video: ["参考视频", "视频", "video/*"], audio: ["参考音频", "音频", "audio/*"] };
         let [title, noun, accept] = labels[activeAssetType];
         if (mode === "image") title = "输入图片";
@@ -1860,9 +1871,7 @@ function createWorkbench(node) {
                     URL.revokeObjectURL(asset.url); selectedAssetIds.delete(asset.id); assetList.splice(index, 1);
                 }
             }
-            const currentCount = assetList.filter((asset) => asset.shotId === activeShotId && asset.type.startsWith(`${activeAssetType}/`)).length;
-            const frameLimit = mode === "frames" && Boolean(activeShot()?.inheritPrevious) ? 1 : 2;
-            const remaining = mode === "image" ? 1 : mode === "frames" ? Math.max(0, frameLimit - currentCount) : validFiles.length;
+            const remaining = mode === "image" ? 1 : mode === "frames" ? freeFrameSlots(activeShot()) : validFiles.length;
             const pendingFiles = validFiles.slice(0, remaining);
             for (let fileIndex = 0; fileIndex < pendingFiles.length; fileIndex += 1) {
                 const file = pendingFiles[fileIndex];
@@ -2380,8 +2389,8 @@ function createWorkbench(node) {
             }
             chosen = chosen.slice(0, 1);
         } else if (mode === "frames") {
-            const count = assetList.filter((asset) => asset.shotId === activeShotId && asset.type.startsWith("image/")).length;
-            chosen = chosen.slice(0, Math.max(0, 2 - count));
+            chosen = chosen.filter(a => String(a.mimeType || "").startsWith("image/")).slice(0, freeFrameSlots(activeShot()));
+            if (!chosen.length) return;
         }
         const appliedPayload = await commonAssetRequest("/xiantu/video-editor/common-assets/apply", {
             method: "POST",
@@ -2525,7 +2534,7 @@ function createWorkbench(node) {
         }).join("") : `<em>暂无视频片段</em>`;
         referenceTrack.innerHTML = layout.length ? layout.map(({ segment, shot, index, duration, start }) => {
             const left = Math.max(0, start * scale - (index > 0 ? 1 : 0));
-            const guides = multiframeTimelineFrames(shot, assetList, editSegmentBounds(segment).sourceStart, duration);
+            const guides = multiframeTimelineFrames(withActiveGuides(shot), assetList, editSegmentBounds(segment).sourceStart, duration);
             const thumbnails = guides.map(frame => {
                 const name = frame.asset?.alias || frame.asset?.name || "图片缺失";
                 const time = `${frame.seconds.toFixed(2)}s`;
@@ -3703,7 +3712,7 @@ function createWorkbench(node) {
                 const audio = items.find(candidate => candidate.kind === "audio" && String(candidate.asset.id) === voiceId);
                 return audio ? [{ picture: item.tag, audio: audio.tag, character: item.label }] : [];
             }) : [];
-            const guide_frames = (shot.keyframes || []).filter(frame => frame.enabled !== false).map(frame => {
+            const guide_frames = ((shot.mode === "frames" ? withActiveGuides(shot) : shot).keyframes || []).filter(frame => frame.enabled !== false).map(frame => {
                 const asset = assetList.find(asset => String(asset.id) === String(frame.assetId));
                 return asset ? { kind: "image", file: annotatedFile(asset.serverName, asset.subfolder, asset.sourceType),
                     alias: `引导帧 ${Number(frame.seconds || 0)} 秒`, seconds: Number(frame.seconds || 0),
@@ -3785,14 +3794,6 @@ function createWorkbench(node) {
         continuityEnabled = event.target.checked;
         const shot = activeShot();
         if (shot) shot.inheritPrevious = continuityEnabled;
-        if (continuityEnabled && shot?.mode === "frames") {
-            const frameAssets = assetList.filter((asset) => asset.shotId === shot.id && asset.type.startsWith("image/"));
-            for (const asset of frameAssets.slice(0, -1)) {
-                const index = assetList.indexOf(asset);
-                if (index >= 0) assetList.splice(index, 1);
-                selectedAssetIds.delete(asset.id);
-            }
-        }
         syncContinuityUI(); syncModeUI(); renderTimeline(); save();
     };
     q("[data-continuity-frames]").onchange = (event) => { continuityOverlapFrames = snapContinuityFrames(event.target.value); syncContinuityUI(); renderTimeline(); save(); };
@@ -5273,7 +5274,10 @@ function createWorkbench(node) {
                 const usesContextContinuation = Boolean(shot.inheritPrevious) && (shot.mode !== "frames" || useLatentContinuation);
                 shot.contextTrimFrames = usesContextContinuation ? continuityOverlapFrames : 0;
                 await reportPreparationStep(7, preparationSteps, "写入承接参数", shot.inheritPrevious ? (usesContextContinuation ? `取上一分镜末尾 ${shot.contextTrimFrames} 帧作为 H3 原生上下文` : "取上一分镜最后一帧作为首帧") : "不使用承接");
-                const generationAssets = creationAssets(effectiveAssetsForShot(shot), assetList, shot);
+                const activeGuides = shot.mode === "frames" ? withActiveGuides(shot) : shot;
+                const inputs = shot.mode === "frames" ? frameImages(shot) : effectiveAssetsForShot(shot);
+                const generationAssets = creationAssets(inputs, assetList, activeGuides).map(asset =>
+                    shot.mode === "frames" && !inputs.includes(asset) ? { ...asset, keyframeOnly: true } : asset);
                 const deferredPrevious = Boolean(shot.inheritPrevious && preparedJobs.some(job => job.shotId === previous?.id));
                 const previousOutput = deferredPrevious ? { filename: "__xiantu_deferred__.mp4", type: "output", subfolder: "" } : shot.inheritPrevious ? await recoverPreviousShotOutput(previous) : null;
                 const previousForExecution = deferredPrevious ? { ...previous, lastOutput: previousOutput, successfulOutput: previousOutput } : previous;
@@ -5314,7 +5318,7 @@ function createWorkbench(node) {
                     seconds: Number(shot.seconds || 5),
                     inheritPrevious: Boolean(shot.inheritPrevious),
                     referenceSize: shot.referenceSize === "max" ? "max" : "match",
-                    keyframes: structuredClone(shot.keyframes || []),
+                    keyframes: structuredClone(activeGuides.keyframes || []),
                     faceReferenceIds: { ...(shot.faceReferenceIds || {}) },
                     sequenceNumber: position + 1,
                     previousOutput: needsPreviousVideo ? executionRecord(previousOutput) : null,

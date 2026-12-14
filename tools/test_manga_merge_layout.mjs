@@ -53,7 +53,7 @@ assert.equal(context.guide_frames.length,1);assert.equal(context.guide_frames[0]
 assert.equal(context.guide_frames[0].file,"guide.png");
 assert.equal(testShot.keyframes.length,2);
 assert.match(main,/activeShotId = shot.id;\s*\/\/[^\n]+\s*renderShots\(\); loadShot\(\);\s*await promptOptimizer.beforeGenerate/);
-const loaderStart=main.indexOf("{\n    const styleUrl"),loaderEnd=main.indexOf("const escapeHtml",loaderStart);
+const loaderStart=main.search(/\{\r?\n    const styleUrl/),loaderEnd=main.indexOf("const escapeHtml",loaderStart);
 assert.ok(loaderStart>0);
 const loader=main.slice(loaderStart,loaderEnd).replaceAll("import.meta.url",JSON.stringify("https://fixture.local/xiantu_video_editor.js"));
 const optimizer = read("xiantu_video_prompt_optimizer.js").replace(/^import[^\n]+\n/,"").replace("export function mountVideoPromptOptimizer","function mountVideoPromptOptimizer");
@@ -71,7 +71,7 @@ for (const executablePath of browsers) {
   await page.setContent('<html><head><style data-xiantu-video-editor-inline-style="1">.foreign-workbench{display:grid}</style><link data-xiantu-video-editor-style="1" href="data:text/css,.foreign-workbench{}"></head><body><div class="xve-overlay">'+html+'</div></body></html>');
   if (process.env.XVE_BASELINE_JS) {
    const old=fs.readFileSync(process.env.XVE_BASELINE_JS,"utf8");
-   const a=old.indexOf("{\n    const styleUrl"),b=old.indexOf("const escapeHtml",a);
+   const a=old.search(/\{\r?\n    const styleUrl/),b=old.indexOf("const escapeHtml",a);
    const oldLoader=old.slice(a,b).replaceAll("import.meta.url",JSON.stringify("https://fixture.local/old.js"));
    const evidence=await page.evaluate(async ({oldLoader,css})=>{
     const legacy=document.querySelector('link[data-xiantu-video-editor-style]'),oldHref=legacy.href;
