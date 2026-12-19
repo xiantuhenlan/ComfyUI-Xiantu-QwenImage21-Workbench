@@ -194,6 +194,10 @@ class QueueManager:
         if len(inspect.signature(validator).parameters) == 2: args = (prompt_id, prompt)
         result = validator(*args)
         if inspect.isawaitable(result): result = await result
+        # Validation can yield while stop() has no prompt id to remove yet.
+        if task.get('stopRequested'):
+            job['status'] = 'stopped'
+            return
         if not result[0]:
             raise ValueError(json.dumps({'error': result[1], 'node_errors': result[3]}, ensure_ascii=False))
         extra = payload.get('extra_data') or {}
@@ -252,8 +256,10 @@ class QueueManager:
                                 historyOutputs={str(b['nodeId']):copy.deepcopy(old_history.get('outputs',{}).get(str(b['nodeId']),{})) for b in job['run']['outputs']})
                             self.update(task)
                             continue
+                job['status'] = 'preparing'
                 graph = bind_previous(job, task['jobs'][:index])
                 await self.submit(task, job, graph)
+                if job['status'] == 'stopped': break
                 prompt_id = job['promptId']
                 deadline = time.monotonic() + 12 * 3600
                 missing_since = None

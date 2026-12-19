@@ -71,15 +71,32 @@ const openDirectorRecoveryDb = () => directorRecoveryDbPromise ||= new Promise((
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error("工作台恢复存储被其他页面占用"));
 }).catch((error) => { directorRecoveryDbPromise = null; throw error; });
-const readDirectorRecovery = async (key) => {
-    try {
-        const db = await openDirectorRecoveryDb();
-        return await new Promise((resolve, reject) => {
-            const request = db.transaction("states", "readonly").objectStore("states").get(key);
-            request.onsuccess = () => resolve(request.result || null);
-            request.onerror = () => reject(request.error);
-        });
-    } catch { return null; }
+const readDirectorRecovery = async node => {
+    const parse = value => {
+        try { return typeof value === "string" ? JSON.parse(value) : value; }
+        catch { return null; }
+    };
+    const widget = parse(node.widgets?.find(w => w.name === "editor_state")?.value);
+    const saved = widget && Object.keys(widget).length ? widget : parse(node.properties?.xiantuVideoEditorState);
+    const namespace = String(saved?.continuityCacheNamespace || "");
+    // A bare route and node number are reused by unrelated workflows.
+    // Older unscoped records remain intact and require a matching namespace.
+    if (!namespace) return null;
+    const base = "xiantu.video-editor.state:" + (location.hash || location.pathname) + ":" + node.id;
+    const keys = [base + ":" + encodeURIComponent(namespace), base];
+    const read = async key => {
+        try {
+            const db = await openDirectorRecoveryDb();
+            return await new Promise((resolve, reject) => {
+                const request = db.transaction("states", "readonly").objectStore("states").get(key);
+                request.onsuccess = () => resolve(parse(request.result));
+                request.onerror = () => reject(request.error);
+            });
+        } catch { return null; }
+    };
+    const drafts = await Promise.all(keys.map(read));
+    return drafts.filter(item => item && String(item.continuityCacheNamespace || "") === namespace)
+        .sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0))[0] || null;
 };
 const writeDirectorRecovery = async (key, serialized) => {
     try {
@@ -429,89 +446,42 @@ const injectWorkflowSeed = (prompt, seed, workbenchId) => {
     }
     return prompt;
 };
-const finalizedVideoNames = new Map();
-const finalizedVideoUrl = (source) => {
+// Never guess a filename on a page-wide video error. Only an acknowledged
+// rename may update the matching preview of this particular source node.
+const finalizedVideoUrl = (source, previous, current) => {
     try {
-        const url = new URL(String(source || ""), location.href);
-        const filename = url.searchParams.get("filename") || "";
-        const mapped = finalizedVideoNames.get(filename);
-        if (!mapped && !/-audio\.(?:mp4|webm|mov|mkv|avi|m4v)$/i.test(filename)) return "";
-        url.searchParams.set("filename", mapped || filename
-            .replace(/_\d{5}-audio(?=\.(?:mp4|webm|mov|mkv|avi|m4v)$)/i, "")
-            .replace(/-audio(?=\.(?:mp4|webm|mov|mkv|avi|m4v)$)/i, ""));
-        url.searchParams.set("t", String(Date.now()));
+        const url = new URL(source, location.href);
+        if (url.searchParams.get("filename") !== previous.filename ||
+            (url.searchParams.get("subfolder") || "") !== (previous.subfolder || "") ||
+            (url.searchParams.get("type") || "output") !== (previous.type || "output")) return "";
+        url.searchParams.set("filename", current.filename);
+        url.searchParams.set("subfolder", current.subfolder || "");
+        url.searchParams.set("type", current.type || "output");
         return url.href;
     } catch { return ""; }
 };
-const repairFinalizedVideoElements = (oldFilename = "", newFilename = "") => {
-    if (oldFilename && newFilename) finalizedVideoNames.set(String(oldFilename), String(newFilename));
-    const repair = () => {
-        for (const graphNode of app.graph?._nodes || []) {
-            for (const widget of graphNode.widgets || []) {
-                const params = widget?.value?.params;
-                if (!params || String(params.filename || "") !== String(oldFilename || "")) continue;
-                params.filename = newFilename;
-                if (typeof params.fullpath === "string") params.fullpath = params.fullpath.replace(String(oldFilename), String(newFilename));
-                if (widget.parentEl) widget.parentEl.hidden = false;
-                widget.updateSource?.();
-            }
+const repairFinalizedVideoElements = (previous, current) => {
+    const sourceId = current.sourceNodeId ?? previous.sourceNodeId;
+    if (sourceId == null || !previous.filename || !current.filename) return;
+    const producer = app.graph?.getNodeById?.(Number(sourceId));
+    for (const widget of producer?.widgets || []) {
+        const params = widget.value?.params;
+        if (!params || params.filename !== previous.filename ||
+            (params.subfolder || "") !== (previous.subfolder || "") ||
+            (params.type || "output") !== (previous.type || "output")) continue;
+        params.filename = current.filename;
+        params.subfolder = current.subfolder || "";
+        params.type = current.type || "output";
+        if (typeof params.fullpath === "string" && params.fullpath.endsWith(previous.filename)) {
+            params.fullpath = params.fullpath.slice(0, -previous.filename.length) + current.filename;
         }
-        document.querySelectorAll("video").forEach((element) => {
-            const current = element.currentSrc || element.src || "";
-            let replacement = finalizedVideoUrl(current);
-            if (!replacement && oldFilename && newFilename && current.includes(encodeURIComponent(oldFilename))) {
-                replacement = current.replace(encodeURIComponent(oldFilename), encodeURIComponent(newFilename));
-            }
-            if (!replacement || replacement === current || element.dataset.xiantuFinalizedSource === replacement) return;
-            element.dataset.xiantuFinalizedSource = replacement;
-            const wasPaused = element.paused;
-            const resumeAt = Math.max(0, Number(element.currentTime || 0));
-            if (element.parentElement) element.parentElement.hidden = false;
-            element.addEventListener("loadedmetadata", () => {
-                if (element.parentElement) element.parentElement.hidden = false;
-                if (resumeAt > 0) element.currentTime = Math.min(resumeAt, Math.max(0, Number(element.duration || resumeAt) - 0.03));
-                if (!wasPaused) element.play().catch(() => {});
-            }, { once: true });
-            element.src = replacement;
-            element.load();
-        });
-        if (oldFilename && newFilename) {
-            const roots = [document.body];
-            for (let rootIndex = 0; rootIndex < roots.length; rootIndex += 1) {
-                const currentRoot = roots[rootIndex];
-                currentRoot.querySelectorAll?.("*").forEach((element) => {
-                    if (element.shadowRoot) roots.push(element.shadowRoot);
-                });
-                const walker = document.createTreeWalker(currentRoot, NodeFilter.SHOW_TEXT);
-                let textNode = walker.nextNode();
-                while (textNode) {
-                    if (String(textNode.nodeValue || "").includes(oldFilename)) {
-                        textNode.nodeValue = String(textNode.nodeValue).replaceAll(oldFilename, newFilename);
-                    }
-                    textNode = walker.nextNode();
-                }
-            }
+        if (widget.updateSource) widget.updateSource();
+        else for (const element of widget.parentEl?.querySelectorAll?.("video") || []) {
+            const replacement = finalizedVideoUrl(element.currentSrc || element.src, previous, current);
+            if (replacement) element.src = replacement;
         }
-    };
-    repair();
-    // VHS adds its native preview widget asynchronously after the execution
-    // event. Keep repairing for a few seconds so a physical filename cleanup
-    // can never leave ComfyUI's own preview pointing at the removed -audio file.
-    [100, 300, 700, 1500, 3000, 5000].forEach((delay) => window.setTimeout(repair, delay));
+    }
 };
-if (!globalThis.__xiantuFinalizedVideoFallbackInstalled) {
-    globalThis.__xiantuFinalizedVideoFallbackInstalled = true;
-    document.addEventListener("error", (event) => {
-        const element = event.target;
-        if (!(element instanceof HTMLVideoElement)) return;
-        const replacement = finalizedVideoUrl(element.currentSrc || element.src);
-        if (!replacement || element.dataset.xiantuFinalizedSource === replacement) return;
-        element.dataset.xiantuFinalizedSource = replacement;
-        element.addEventListener("loadedmetadata", () => { if (element.parentElement) element.parentElement.hidden = false; }, { once: true });
-        element.src = replacement;
-        element.load();
-    }, true);
-}
 const SIMPLE_CAMERA_PRESETS = [
     { id: "fixed", icon: "▣", title: "正面固定", hint: "正面拍摄人物表演", text: "摄影机在人物正面保持稳定固定，主体面向镜头完成表演" },
     { id: "back-fixed", icon: "▤", title: "背面固定", hint: "从人物背后拍摄", text: "摄影机固定在人物背后，清楚展示人物背影及其面对的环境" },
@@ -1007,27 +977,34 @@ function createWorkbench(node) {
         if (event.key === "Escape") closeTextDialog(null);
         if (event.key === "Enter") closeTextDialog(textDialogMode === "confirm" ? true : q("[data-text-dialog-input]").value);
     };
-    const filenamePrefixStorageKey = `xiantu.video-editor.filename-prefix:${location.hash || location.pathname}:${node.id}`;
-    const editorStateStorageKey = `xiantu.video-editor.state:${location.hash || location.pathname}:${node.id}`;
+    const initialState = (() => {
+        const parse = value => {
+            try { return typeof value === "string" ? JSON.parse(value) : structuredClone(value); }
+            catch { return null; }
+        };
+        const widget = parse(editorStateWidget?.value);
+        const property = parse(node.properties?.xiantuVideoEditorState);
+        const saved = widget && Object.keys(widget).length ? widget : property;
+        const namespace = String(saved?.continuityCacheNamespace || "");
+        if (!namespace) return saved || {};
+        // IndexedDB may still be opening when the editor's timeout expires.
+        // Check synchronous recovery copies independently before the first save.
+        const base = "xiantu.video-editor.state:" + (location.hash || location.pathname) + ":" + node.id;
+        const choices = [saved, property, parse(node._xveRecoveredState)];
+        for (const key of [base + ":" + encodeURIComponent(namespace), base]) {
+            try { choices.push(parse(localStorage.getItem(key))); } catch {}
+        }
+        return choices
+            .filter(item => item && String(item.continuityCacheNamespace || "") === namespace)
+            .sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0))[0] || saved;
+    })();
+    const continuityCacheNamespace = String(initialState.continuityCacheNamespace || makeId());
+    const recoveryScope = (location.hash || location.pathname) + ":" + node.id + ":" + encodeURIComponent(continuityCacheNamespace);
+    const filenamePrefixStorageKey = "xiantu.video-editor.filename-prefix:" + recoveryScope;
+    const editorStateStorageKey = "xiantu.video-editor.state:" + recoveryScope;
     const persistedFilenamePrefix = (() => {
         try { return localStorage.getItem(filenamePrefixStorageKey); }
         catch { return null; }
-    })();
-    const initialState = (() => {
-        const widgetValue = String(editorStateWidget?.value || "").trim();
-        const propertyValue = node.properties?.xiantuVideoEditorState;
-        const candidates = [];
-        const addCandidate = (value) => {
-            try {
-                const parsed = typeof value === "string" ? JSON.parse(value) : structuredClone(value);
-                if (parsed && typeof parsed === "object") candidates.push(parsed);
-            } catch {}
-        };
-        if (widgetValue && widgetValue !== "{}") addCandidate(widgetValue);
-        if (propertyValue && (typeof propertyValue === "object" || String(propertyValue).trim())) addCandidate(propertyValue);
-        if (node._xveRecoveredState) addCandidate(node._xveRecoveredState);
-        try { addCandidate(localStorage.getItem(editorStateStorageKey)); } catch {}
-        return candidates.sort((left, right) => Number(right?.updated_at || 0) - Number(left?.updated_at || 0))[0] || {};
     })();
     runtime.sequentialPlan ??= initialState.mangaSequentialPlan || null;
     let lastSavedUpdatedAt = Number(initialState.updated_at || 0);
@@ -1152,7 +1129,6 @@ function createWorkbench(node) {
     let continuityOverlapFrames = snapContinuityFrames(initialState.continuityOverlapFrames ?? initialState.continuity?.frames ?? 22);
     const continuityMode = "latent";
     let selfLiftCompatibility = Boolean(initialState.selfLiftCompatibility);
-    const continuityCacheNamespace = String(initialState.continuityCacheNamespace || globalThis.crypto?.randomUUID?.() || makeId());
     const cleanupSettings = {
         cache: Boolean(initialState.cleanupSettings?.cache),
         vram: Boolean(initialState.cleanupSettings?.vram),
@@ -4291,7 +4267,7 @@ function createWorkbench(node) {
         if (sameOutputLocation(shot?.successfulOutput, previous)) {
             shot.successfulOutput = { ...shot.successfulOutput, filename: result.filename, subfolder: result.subfolder, type: result.type };
         }
-        repairFinalizedVideoElements(previous.filename, result.filename);
+        repairFinalizedVideoElements(previous, result);
         return true;
     };
     const finalizeVideoNameWithRetry = async (record, attempts = 4) => {
@@ -4310,7 +4286,7 @@ function createWorkbench(node) {
         try {
             const finalized = await finalizeVideoNameWithRetry(record);
             if (finalized?.filename && finalized.filename !== record?.filename) {
-                repairFinalizedVideoElements(record.filename, finalized.filename);
+                repairFinalizedVideoElements(record, finalized);
             }
             return finalized;
         } catch (error) {
@@ -4467,7 +4443,7 @@ function createWorkbench(node) {
                 const oldFilename = result.filename;
                 if (finalized.filename !== result.filename || finalized.subfolder !== result.subfolder || finalized.type !== result.type) changed = true;
                 Object.assign(result, finalized, { name: finalized.filename });
-                if (oldFilename !== finalized.filename) repairFinalizedVideoElements(oldFilename, finalized.filename);
+                if (oldFilename !== finalized.filename) repairFinalizedVideoElements({ ...result, filename: oldFilename }, finalized);
                 result.url = finalizedRecordUrl(result);
                 const shot = shots.find((item) => String(item.id) === String(result.shotId));
                 if (shot?.lastOutput?.filename === oldFilename) shot.lastOutput = { ...shot.lastOutput, filename: result.filename, subfolder: result.subfolder, type: result.type };
@@ -5851,9 +5827,8 @@ app.registerExtension({
                 return;
             }
             await videoEditorStyleReady;
-            const recoveryKey = `xiantu.video-editor.state:${location.hash || location.pathname}:${node.id}`;
             node._xveRecoveredState = await Promise.race([
-                readDirectorRecovery(recoveryKey),
+                readDirectorRecovery(node),
                 new Promise((resolve) => setTimeout(() => resolve(null), 1000)),
             ]);
             document.querySelector(".xve-overlay")?.remove();

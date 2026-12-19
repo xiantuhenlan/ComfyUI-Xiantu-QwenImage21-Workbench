@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "algorithm": "SHA256",
-  "generatedAt": "2026-12-01T08:07:22.434814+00:00",
+  "generatedAt": "2026-12-18T19:21:28.089191+00:00",
   "plugin": "XiantuQwenImage21Director",
   "activeWebDirectory": "web_20261004_upload_fix",
   "nodes": {
@@ -459,8 +459,8 @@
           "name": "open",
           "file": "web_20261004_upload_fix/xiantu_digital_human_v2.js",
           "lines": [
-            852,
-            852
+            1045,
+            1045
           ],
           "sha256": "053772f55659e66ee36d234fd83b468819134eb6f35bf33be3192938735d89f2"
         },
@@ -469,8 +469,8 @@
           "name": "repairPorts",
           "file": "web_20261004_upload_fix/xiantu_digital_human_v2.js",
           "lines": [
-            830,
-            849
+            1023,
+            1042
           ],
           "sha256": "8c7a7eeb0937baef9314a4354256b6af4205d6f357dd077ba3f34956b20906dd"
         },
@@ -490,9 +490,9 @@
           "file": "web_20261004_upload_fix/xiantu_digital_human_v2.js",
           "lines": [
             139,
-            823
+            1016
           ],
-          "sha256": "69b4fefa95ad9a8c5b074dab490dc7a3d15b5090b3be62d5b6cd3aede50fa259"
+          "sha256": "dfc662f19e39795f8705bc6a3d232eb46239202bd7b8861b6b6423348c3db028"
         },
         "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::time": {
           "kind": "frontend-function",
@@ -505,7 +505,7 @@
           "sha256": "9878d46e87a5f712004b36066a8d0b45a5d946f742a335c8fb03a7b228378a96"
         }
       },
-      "fingerprint": "a4fa2df72324d963752972389ac07ff5a245f8651a80e086ca8d30ebe7d017b5"
+      "fingerprint": "9074484c32c92cb6cb0aa5c8750e40515b46b75eeee9daa46cb94a5a4e34f96f"
     },
     "XiantuGroupSwitch": {
       "displayName": "闲兔｜组开关管理",
@@ -2524,15 +2524,15 @@
           "kind": "frontend-remainder",
           "name": "前端结构、常量、模板与非函数代码",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
-          "sha256": "865b645b7775cf999557d5c7654f26ed42b51c1348cf8ac20f352f56317df8a1"
+          "sha256": "5b79cdb252b79e0d62a5f6426738a8bc45ae76e1a36f9396cff550785580927c"
         },
         "frontend::web_20261004_upload_fix/xiantu_video_editor.js::applyFunctionGroupModes": {
           "kind": "frontend-function",
           "name": "applyFunctionGroupModes",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            247,
-            266
+            264,
+            283
           ],
           "sha256": "708a7d4be47c69d85498b491608c987071f628c15715a98c5087325d92478f64"
         },
@@ -2541,8 +2541,8 @@
           "name": "applyTag",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            5735,
-            5751
+            5715,
+            5731
           ],
           "sha256": "ba43c84e620f74f419dc35de27acdeffcc28b9016de51799dec6a3b4563cc002"
         },
@@ -2551,8 +2551,8 @@
           "name": "begin",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            155,
-            157
+            172,
+            174
           ],
           "sha256": "7f7d9cd1757fc78cd180e7876e38d3f4ff8bce67613f51375ad566031d55a5cc"
         },
@@ -2561,8 +2561,8 @@
           "name": "clearTag",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            5752,
-            5758
+            5732,
+            5738
           ],
           "sha256": "87a5a294b5ae2e987505236caf7b7b0d939e6116bcb14d19090e19d5c36aa636"
         },
@@ -2581,8 +2581,8 @@
           "name": "connect",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            158,
-            164
+            175,
+            181
           ],
           "sha256": "44b4d55f83b1764718361dc5c3523b69c9f29d8f94feeff757e9804086244a3f"
         },
@@ -2601,8 +2601,8 @@
           "name": "connectedSelfLiftNodes",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            111,
-            128
+            128,
+            145
           ],
           "sha256": "0d2ae7b533dc2a7c432beab4a5c7b728caf75c50b4da1a56e2b3752ba6f2c3bc"
         },
@@ -2611,18 +2611,18 @@
           "name": "createWorkbench",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            691,
-            5670
+            661,
+            5650
           ],
-          "sha256": "b2f112ddc6d76a4f00f3d26907fb8de62b33499fcdaa6057bbbbac91aabd2f4e"
+          "sha256": "ace5747d6bfa80bc87e53af2a1eec7607dc66bfc5112abf0d6ce85dac60b6470"
         },
         "frontend::web_20261004_upload_fix/xiantu_video_editor.js::downloadXlsx": {
           "kind": "frontend-function",
           "name": "downloadXlsx",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            670,
-            683
+            640,
+            653
           ],
           "sha256": "de11a49d59e88dd54e7d6c238f7c438a7e1c27124ede948c6eb367f9616eb8d6"
         },
@@ -2631,18 +2631,18 @@
           "name": "finalizedVideoUrl",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            433,
-            445
+            451,
+            462
           ],
-          "sha256": "a02800da3fbc3bf38107f19910ca24b6ddd4971d9efe63dd9d5b0a6cde6fc710"
+          "sha256": "ad1480f90b7b2f76e64e08ee8fd0cd14bcabe679f8ccd5b75c4fa7704f5d8347"
         },
         "frontend::web_20261004_upload_fix/xiantu_video_editor.js::freshSeed": {
           "kind": "frontend-function",
           "name": "freshSeed",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            325,
-            333
+            342,
+            350
           ],
           "sha256": "39d237e70ee5582f0376ba21abee449c8e2268c4ec5a2cabcf80bc71c32e3a52"
         },
@@ -2651,8 +2651,8 @@
           "name": "functionGroupMembers",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            242,
-            245
+            259,
+            262
           ],
           "sha256": "74eba2bd25cacb175dd2ca92c5088307efbec88727546be5a0a0a97952284bd3"
         },
@@ -2661,8 +2661,8 @@
           "name": "functionTagDisplayName",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            286,
-            291
+            303,
+            308
           ],
           "sha256": "e85b3e668bbf9e48bb1ce36785c16d1e5c614b064a7165f15a7c646cc5a15d89"
         },
@@ -2671,8 +2671,8 @@
           "name": "hideInternalWidget",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            5806,
-            5816
+            5786,
+            5796
           ],
           "sha256": "560a7bfd1b8e4a2042721df1ef79a2350884e34be5523f041cc91e5e7367c911"
         },
@@ -2681,8 +2681,8 @@
           "name": "injectWorkflowSeed",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            421,
-            431
+            438,
+            448
           ],
           "sha256": "30157d3c530d66533641b478f5971d05ad6adc63100c4e7c6781a7767477e771"
         },
@@ -2691,8 +2691,8 @@
           "name": "installInlineFallback",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            303,
-            317
+            320,
+            334
           ],
           "sha256": "3e18d11a09b00bf527a6e4fe019027477b16a42789b31d6f6741cd5096e2a5b3"
         },
@@ -2701,18 +2701,18 @@
           "name": "open",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            5841,
-            5858
+            5821,
+            5837
           ],
-          "sha256": "418da5ab2ce465affbe88794b679f100e4938e8fd1fb85de42f14d98ad956e56"
+          "sha256": "a401e8b215ed2c210fa4efdea96faeed0ca74962e922842f3ee72a74f11194d9"
         },
         "frontend::web_20261004_upload_fix/xiantu_video_editor.js::parseCsv": {
           "kind": "frontend-function",
           "name": "parseCsv",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            652,
-            669
+            622,
+            639
           ],
           "sha256": "55208e259e2cd5e249db422d6d8876ba8850320c46411dc2d097bd9931e8c353"
         },
@@ -2721,8 +2721,8 @@
           "name": "persistedAssetUrl",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            685,
-            689
+            655,
+            659
           ],
           "sha256": "37364538c0c750ef9b3c13f1dadcac912ae66c4def00b83fb888a612d39eeb24"
         },
@@ -2732,17 +2732,17 @@
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
             74,
-            83
+            100
           ],
-          "sha256": "cc53b14958c79e716eee14813b587382ca5cff33fa427b30e073a9b8d9242c1d"
+          "sha256": "448a968fe011f37d3169fb38181415906cfae9c8bf7576ab4c72d9d4b1966ffe"
         },
         "frontend::web_20261004_upload_fix/xiantu_video_editor.js::readFunctionTag": {
           "kind": "frontend-function",
           "name": "readFunctionTag",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            281,
-            285
+            298,
+            302
           ],
           "sha256": "efd267eb3d80f87622e1cb7230f39206536e1dde041c3bbf6ff3a7afce580109"
         },
@@ -2751,8 +2751,8 @@
           "name": "refreshWorkflowSeed",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            407,
-            420
+            424,
+            437
           ],
           "sha256": "fb8b835b7f2e32d46e36de9cf23f6d651fe800b8fa61a77d09b6088da02b17cd"
         },
@@ -2761,8 +2761,8 @@
           "name": "remove",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            165,
-            187
+            182,
+            204
           ],
           "sha256": "42b9926bb2a13c1303c7e4e53031bf12dcf5f297772eec5289e34b3bf5500241"
         },
@@ -2771,18 +2771,18 @@
           "name": "repairFinalizedVideoElements",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            446,
-            501
+            463,
+            484
           ],
-          "sha256": "eebb422446339b93c081be9f6c6fe66e328262046d4d023d304495f3fa7a6201"
+          "sha256": "32d1db55203a7e1e27dde551734df7e04510538e04df14e4805d4020d5f44f43"
         },
         "frontend::web_20261004_upload_fix/xiantu_video_editor.js::scopeWorkbenchPrompt": {
           "kind": "frontend-function",
           "name": "scopeWorkbenchPrompt",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            376,
-            406
+            393,
+            423
           ],
           "sha256": "bdf4ffd12667e49d7ebb0ce688201716ac878d8026f6e34c00925abe00342ff0"
         },
@@ -2791,8 +2791,8 @@
           "name": "setFunctionGroupTag",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            267,
-            280
+            284,
+            297
           ],
           "sha256": "36535e91f8f8fa3bc6a33b868ae1b442851cc03acc6c20d1e67a0a83cd00add3"
         },
@@ -2801,8 +2801,8 @@
           "name": "sheetJson",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            581,
-            585
+            551,
+            555
           ],
           "sha256": "6d9b5c06304209d3b27c849d2de43ef1766f8fe1429b2cf00f6986eab1b0cb16"
         },
@@ -2811,8 +2811,8 @@
           "name": "sheetNodeMapping",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            601,
-            610
+            571,
+            580
           ],
           "sha256": "5248eb3d06414627aa3a21676d3cb8327c00263c19e09c83c85df41381668952"
         },
@@ -2821,8 +2821,8 @@
           "name": "sheetRemapSelections",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            611,
-            618
+            581,
+            588
           ],
           "sha256": "80c5167bcff2c68ee8309fc798b4198307edacdd5aa53d1654c4c48d728c401f"
         },
@@ -2831,8 +2831,8 @@
           "name": "sheetRestoreFunctionMarks",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            619,
-            645
+            589,
+            615
           ],
           "sha256": "35efdb8bf03c37aca5cf1eb3b2460a5c70e670c3bdd162708c9775a2072f0d3e"
         },
@@ -2841,8 +2841,8 @@
           "name": "source",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            136,
-            141
+            153,
+            158
           ],
           "sha256": "7cf3efa4d62a579d503757e5f3b892ed01c27af3f6618ffd31b213ff68fbe2c0"
         },
@@ -2851,8 +2851,8 @@
           "name": "workbenchGraphScope",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            334,
-            375
+            351,
+            392
           ],
           "sha256": "abf9d700656368d2f1e0ab141361f73bb2447e05dd5dc037deb04a043dde6fe6"
         },
@@ -2861,13 +2861,13 @@
           "name": "writeDirectorRecovery",
           "file": "web_20261004_upload_fix/xiantu_video_editor.js",
           "lines": [
-            84,
-            108
+            101,
+            125
           ],
           "sha256": "3fa0593b4cdbaf72cca64cce0aa7c4cb9d7bf325bf0aef6e7dc4991816002be5"
         }
       },
-      "fingerprint": "b06de2d79a21f42fbaf15a05da3b0ef36d10c2c6437005b04482cd4ec2fe1940"
+      "fingerprint": "9a2db6516556d45822168f90ad451502b5cb65bb570a9714ff1959954b20e41b"
     },
     "XiantuVideoFaceRepair": {
       "displayName": "闲兔｜远景人脸修复",
@@ -3015,8 +3015,8 @@
       "size": 146
     },
     "CHANGELOG.md": {
-      "sha256": "e72684810c6e704f3647e773056a8032d1d6ece2c115ffe4387ef49e6110a936",
-      "size": 37591
+      "sha256": "6b918fa65798657228eccea4fed589324702e4e7a1622791a7a126f397319aa3",
+      "size": 38552
     },
     "LICENSE": {
       "sha256": "e6df8f0619987e25790f0721114e025679ffe8a9d6b3253eb053dc89d854192b",
@@ -3027,8 +3027,8 @@
       "size": 2265
     },
     "README.md": {
-      "sha256": "e7630623d18ea9cd4d5640463ee808df9e33bd6e9cd26fdf942da76084cd943e",
-      "size": 4446
+      "sha256": "ccffec21d6cd244648b6b9b973ec0d0e08c18becee98f9881fc55b89075a03de",
+      "size": 4447
     },
     "UPDATE_RULES.md": {
       "sha256": "728760f9d6fea926973f9340aa9c867a287906f09e855c9b5efd88ae176710ab",
@@ -3067,8 +3067,8 @@
       "size": 7826
     },
     "director_queue.py": {
-      "sha256": "9824fd2c4fbdf8969d22aa72a9de0289a2f6ad153bd646bed6a91b4f8558173a",
-      "size": 20950
+      "sha256": "89aac186cc474a091d292bf9c5770ee237c6afa09a5567414a74d073b83d6850",
+      "size": 21224
     },
     "group_switch.py": {
       "sha256": "7558302da4f11ee61b76dcfc607eee1e57fd90cc610857a165bd6ea68245f5a6",
@@ -3111,7 +3111,7 @@
       "size": 10221
     },
     "plugin_manifest.json": {
-      "sha256": "aee363d2b01cfcfc65e0e58fe4a21fcc649ab364de923e31c0447200016bd724",
+      "sha256": "a0848a39189152a63729e1a1bcd3e288666360dbfc2ed3616e0b0283f5587dc6",
       "size": 416
     },
     "pose.py": {
@@ -3119,7 +3119,7 @@
       "size": 6409
     },
     "pyproject.toml": {
-      "sha256": "3c9de422e42bfccb950a49dfa8cae7efda19dd2f6dfdf1b6e6b71a78371eb0b9",
+      "sha256": "bae4f55cd7c252500dd76d3f2fac74d1184966f2ee253411aef101c782e57fb6",
       "size": 788
     },
     "requirements.txt": {
@@ -3203,8 +3203,8 @@
       "size": 44240
     },
     "web_20261004_upload_fix/xiantu_digital_human_v2.js": {
-      "sha256": "ecc54aee827331f5429c4128309cee40006d04c23d568a9fe7c6487464f196b8",
-      "size": 98182
+      "sha256": "767dbc7cb2834e5dbdaf380f94655081454949d603c37e77d80870d1ce8ffe94",
+      "size": 107697
     },
     "web_20261004_upload_fix/xiantu_digital_human_v4.js": {
       "sha256": "6055851a5a73e5075b256b65e32b8a23375753a02c544cf5de07cb5e93160917",
@@ -3279,8 +3279,8 @@
       "size": 129142
     },
     "web_20261004_upload_fix/xiantu_video_editor.js": {
-      "sha256": "13cc6239c2fed163675bf5966b3981c5fd2f835257c43fddc5c984068ab42324",
-      "size": 390514
+      "sha256": "00bcb62d67d637a9ca490567c73490dd25dcab938997ec2e04953f37d3968b97",
+      "size": 389487
     },
     "web_20261004_upload_fix/xiantu_video_prompt_optimizer.js": {
       "sha256": "7b31d5521d802f37828b4c31c3ea100820f72acb67f584a489eaa74ed050a12a",

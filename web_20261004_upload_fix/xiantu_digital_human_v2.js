@@ -137,6 +137,16 @@ function shell() {
 }
 
 function studio(node) {
+    const directorUuid = () => {
+        if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+        const bytes = new Uint8Array(16);
+        if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+        else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+        return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+    };
     const root = shell();
     const audio = $(root, "[data-audio]");
     const canvas = $(root, "[data-wave]");
@@ -166,8 +176,8 @@ function studio(node) {
         if(phase==="stopping"){generationActive=true;generateButton.disabled=true;generateButton.textContent="正在停止…";}
         else if(phase==="submitting"){generationActive=true;generateButton.disabled=false;generateButton.textContent="■ 停止生成";}
         else if(phase==="running"){generationActive=true;generateButton.disabled=generationStopRequested;generateButton.textContent=generationStopRequested?"正在停止…":"■ 停止生成";}
-        else if(phase==="success"){generationActive=false;if(globalThis.__xiantuDh2BatchOwner===generationOwnerToken)globalThis.__xiantuDh2BatchOwner="";generateButton.disabled=false;generateButton.textContent="✓ 生成完成（可再次生成）";}
-        else if(phase==="error"){generationActive=false;if(globalThis.__xiantuDh2BatchOwner===generationOwnerToken)globalThis.__xiantuDh2BatchOwner="";generateButton.disabled=false;generateButton.textContent="⚠ 生成失败（点击重试）";}
+        else if(phase==="success"){generationActive=false;if(node._dh2GenerationOwner===generationOwnerToken)node._dh2GenerationOwner="";generateButton.disabled=false;generateButton.textContent="✓ 生成完成（可再次生成）";}
+        else if(phase==="error"){generationActive=false;if(node._dh2GenerationOwner===generationOwnerToken)node._dh2GenerationOwner="";generateButton.disabled=false;generateButton.textContent="⚠ 生成失败（点击重试）";}
         else{generationActive=false;generateButton.disabled=false;generateButton.textContent="▶ 开始生成";}
     };
 
@@ -209,12 +219,29 @@ function studio(node) {
     const normalizeAudioTracks = () => {
         if(!state)return;
         if(!Array.isArray(state.audio_tracks))state.audio_tracks=[];
-        if(!state.audio_tracks.length&&state.audio?.path)state.audio_tracks=[{...state.audio,id:state.audio.id||crypto.randomUUID().replaceAll("-","").slice(0,12),duration:Number(state.duration||0),sample_rate:Number(state.sample_rate||0),offset:0,volume:1,muted:false}];
-        state.audio_tracks.forEach((track,index)=>{track.id ||= crypto.randomUUID().replaceAll("-","").slice(0,12);track.label=`A${index+1}`;track.offset=Number(track.offset||0);track.volume=Number.isFinite(Number(track.volume))?Number(track.volume):1;track.muted=!!track.muted;});
+        if(!state.audio_tracks.length&&state.audio?.path)state.audio_tracks=[{...state.audio,id:state.audio.id||directorUuid().replaceAll("-","").slice(0,12),duration:Number(state.duration||0),sample_rate:Number(state.sample_rate||0),offset:0,volume:1,muted:false}];
+        state.audio_tracks.forEach((track,index)=>{track.id ||= directorUuid().replaceAll("-","").slice(0,12);track.label=`A${index+1}`;track.offset=Number(track.offset||0);track.volume=Number.isFinite(Number(track.volume))?Number(track.volume):1;track.muted=!!track.muted;});
         state.selected_audio_track=Math.max(0,Math.min(Number(state.selected_audio_track||0),Math.max(0,state.audio_tracks.length-1)));
         state.audio=selectedAudioTrack()||null;
     };
+    const normalizeSegmentIds = () => {
+        const rows = state?.segments || [];
+        const reserved = new Set(rows.map(row => String(row.id || "").trim()));
+        const seen = new Set();
+        for (const row of rows) {
+            let id = String(row.id || "").trim();
+            if (!id || seen.has(id)) {
+                const token = directorUuid().replaceAll("-", "").slice(0, 12);
+                id = token;
+                for (let n = 1; reserved.has(id); n++) id = token + "_" + n;
+                row.id = id;
+                reserved.add(id);
+            }
+            seen.add(id);
+        }
+    };
     const normalizeSegments = () => {
+        normalizeSegmentIds();
         state?.segments?.forEach((segment,index)=>segment.name=`分镜 ${String(index+1).padStart(2,"0")}`);
         const last=state?.segments?.[state.segments.length-1],duration=Number(state?.duration||0);
         if(last&&duration>Number(last.start))last.end=duration;
@@ -386,72 +413,196 @@ function studio(node) {
     const collectVideoItems = (value, output=[]) => {
         if(Array.isArray(value)){for(const item of value)collectVideoItems(item,output);return output;}
         if(!value||typeof value!=="object")return output;
-        if(value.filename&&/\.(mp4|webm|mov|mkv|gif)$/i.test(String(value.filename))){output.push(value);return output;}
+        if(value.filename && (value.type || "output") === "output" && /\.(mp4|webm|mov|mkv|gif|avi|m4v)$/i.test(String(value.filename))){output.push(value);return output;}
         for(const item of Object.values(value))collectVideoItems(item,output);
         return output;
     };
-    const appendVideoResults = async (candidates, resultSegmentIndex=state.selected_segment) => {
-        if(!candidates.length)return 0;
-        try{const latest=await jsonFetch(endpoint(state));if(latest?.project){state=latest.project;normalizeAudioTracks();normalizeSegments();}}catch{}
-        state.results ||= [];
-        const segment=state.segments[resultSegmentIndex]||selected();let added=0,lastId="";
-        for(const item of candidates){const fingerprint=`${item.type||"output"}/${item.subfolder||""}/${item.filename}`;if(state.results.some(record=>record.fingerprint===fingerprint))continue;const id=crypto.randomUUID().replaceAll("-","").slice(0,12);state.results.push({id,fingerprint,filename:item.filename,subfolder:item.subfolder||"",type:item.type||"output",format:item.format||"video/mp4",segment_id:segment.id,segment_index:resultSegmentIndex,segment_name:`${String(resultSegmentIndex+1).padStart(2,"0")} - ${segment.name}`,duration:Math.max(0,Number(segment.end||0)-Number(segment.start||0)),created:Date.now(),selected:false});lastId=id;added++;}
-        if(added){previewResultId=lastId;await save({throwOnError:true});renderResults();notify(`已加入 ${added} 个生成视频`);}
-        return added;
+    // Execution events are shared by all open workbenches. Resolve the actual
+    // node, project, scene and downstream branch before accepting any media.
+    const liveOwner = node.__fullDirectorOwner || node;
+    const activeRoot = () => app.rootGraph || app.graph;
+    const initialRoot = activeRoot();
+    const initialGraph = liveOwner.graph || initialRoot;
+    const currentDirector = () => {
+        if (activeRoot() !== initialRoot || (liveOwner.graph || initialRoot) !== initialGraph) return false;
+        if (initialGraph?.getNodeById) return initialGraph.getNodeById(liveOwner.id) === liveOwner;
+        return !Array.isArray(initialGraph?._nodes) || initialGraph._nodes.includes(liveOwner);
     };
-    const captureHistoryResults = async (promptId, segmentIndex, completedEntry=null) => {
-        if(!promptId)return 0;
-        if(completedEntry)return await appendVideoResults(collectVideoItems(completedEntry.outputs||{}),segmentIndex);
-        try{for(let attempt=0;attempt<10;attempt++){if(attempt)await new Promise(resolve=>setTimeout(resolve,250));const response=await api.fetchApi(`/history/${encodeURIComponent(promptId)}`);if(!response.ok)continue;const history=await response.json(),entry=history?.[promptId]||Object.values(history||{})[0],items=collectVideoItems(entry?.outputs||{});if(items.length)return await appendVideoResults(items,segmentIndex);}notify("工作流已完成，但历史记录中没有找到视频文件",true);return 0;}catch(error){notify(`读取生成视频失败：${error.message}`,true);return 0;}
+    let batchProject = "", batchSegments = [];
+    const checkDirector = position => {
+        if (!currentDirector()) throw new Error("当前画布或数字人节点已切换，未提交下一镜");
+        if (batchProject && (state.id !== batchProject ||
+            state.segments[generationQueueIndices[position]]?.id !== batchSegments[position]))
+            throw new Error("数字人项目或分镜列表已改变，未提交下一镜");
+    };
+    // api.queuePrompt returns the actual id but does not invoke the app's
+    // widget controls. Limit these hooks to this branch and its providers.
+    const branchWidgets = () => {
+        const children = new Map(), parents = new Map();
+        for (const child of initialGraph?._nodes || []) {
+            for (const [i, input] of (child.inputs || []).entries()) {
+                if (input?.link == null) continue;
+                const links = initialGraph.links;
+                const link = links?.get?.(input.link) ?? links?.[input.link];
+                const source = initialGraph.getNodeById?.(link?.origin_id) || child.getInputNode?.(i);
+                if (!source) continue;
+                if (source === liveOwner && node.__fullDirectorOwner &&
+                    !(link?.origin_slot >= 13 && link.origin_slot < 19)) continue;
+                if (!children.has(source)) children.set(source, []);
+                if (!parents.has(child)) parents.set(child, []);
+                children.get(source).push(child);
+                parents.get(child).push(source);
+            }
+        }
+        const selected = new Set([liveOwner]);
+        for (const parent of selected) for (const next of children.get(parent) || []) selected.add(next);
+        for (const next of selected) for (const parent of parents.get(next) || []) selected.add(parent);
+        return [...selected].filter(item => item.mode !== 2 && item.mode !== 4)
+            .flatMap(item => (item.widgets || []).map(widget => ({id:String(item.id), widget})));
+    };
+    const promptScope = (prompt, expectedIndex = null) => {
+        const id = String(node.id), owner = prompt?.[id], inputs = owner?.inputs || {};
+        const native = owner?.class_type === NODE;
+        if (!native) return null;
+        const project = native ? inputs.project_id : inputs.digital_project_id;
+        const raw = native ? inputs.segment_index : inputs.digital_segment_index;
+        const index = Number(raw);
+        if (!project || String(project) !== String(state?.id) || raw == null || raw === "" ||
+            !Number.isInteger(index) || !state.segments[index] || (expectedIndex !== null && index !== expectedIndex)) return null;
+        const depends = key => {
+            const todo = [String(key)], seen = new Set();
+            while (todo.length) {
+                const current = todo.pop();
+                if (seen.has(current)) continue;
+                seen.add(current);
+                for (const link of Object.values(prompt[current]?.inputs || {})) {
+                    if (!Array.isArray(link) || link.length !== 2) continue;
+                    const parent = String(link[0]), slot = Number(link[1]);
+                    if (parent === id) {
+                        if (native ? (slot >= 0 && slot < 6) : (slot >= 13 && slot < 19)) return true;
+                    } else if (prompt[parent]) todo.push(parent);
+                }
+            }
+            return false;
+        };
+        const deliversVideo = key => depends(key) && !/^PreviewVideo/i.test(String(prompt[key]?.class_type || ""));
+        return { index, depends, owner, deliversVideo };
+    };
+    const videoFingerprint = item => [item.type || "output", item.subfolder || "", item.filename].join("/");
+    const appendVideoResults = async (candidates, resultSegmentIndex) => {
+        const projectId = state.id, segmentId = state.segments[resultSegmentIndex]?.id;
+        if (!candidates.length || !segmentId) return 0;
+        const latest = await jsonFetch(endpoint(state));
+        if (state.id !== projectId || latest?.project?.id !== projectId ||
+            latest.project.segments[resultSegmentIndex]?.id !== segmentId) return 0;
+        state = latest.project;
+        normalizeAudioTracks(); normalizeSegments();
+        state.results ||= [];
+        const segment = state.segments[resultSegmentIndex];
+        let added = 0, accepted = 0, lastId = "";
+        for (const item of candidates) {
+            const fingerprint = videoFingerprint(item);
+            const known = state.results.find(record => record.fingerprint === fingerprint);
+            if (known) {
+                if (known.segment_id === segment.id) accepted++;
+                continue;
+            }
+            const id = directorUuid().replaceAll("-", "").slice(0, 12);
+            state.results.push({id, fingerprint, filename:item.filename, subfolder:item.subfolder || "",
+                type:item.type || "output", format:item.format || "video/mp4", segment_id:segment.id,
+                segment_index:resultSegmentIndex, segment_name:String(resultSegmentIndex+1).padStart(2,"0")+" - "+segment.name,
+                duration:Math.max(0,Number(segment.end || 0)-Number(segment.start || 0)), created:Date.now(), selected:false});
+            lastId = id;
+            added++; accepted++;
+        }
+        if (added) {
+            previewResultId = lastId;
+            await save({throwOnError:true});
+            renderResults(); notify("已加入 " + added + " 个生成视频");
+        }
+        return accepted;
+    };
+    const historyVideoItems = (entry, promptId, index) => {
+        if (String(entry?.prompt?.[1] || "") !== promptId) return [];
+        const scope = promptScope(entry.prompt[2], index);
+        if (!scope) return [];
+        const items = [];
+        for (const [key, value] of Object.entries(entry.outputs || {})) {
+            if (scope.deliversVideo(key)) collectVideoItems(value, items);
+        }
+        return items;
+    };
+    const captureHistoryResults = async (promptId, segmentIndex, completedEntry = null) => {
+        if (!promptId) return 0;
+        const projectId = state.id, segmentId = state.segments[segmentIndex]?.id;
+        const owner = generationOwnerToken;
+        for (let attempt = 0; attempt < 10; attempt++) {
+            if (attempt) await new Promise(resolve => setTimeout(resolve, 250));
+            if (owner !== generationOwnerToken || generationStopRequested || state.id !== projectId ||
+                state.segments[segmentIndex]?.id !== segmentId) return 0;
+            const entry = attempt === 0 && completedEntry ? completedEntry : (await readComfyHistory(promptId))?.[promptId];
+            const items = historyVideoItems(entry, promptId, segmentIndex);
+            if (items.length) return await appendVideoResults(items, segmentIndex);
+        }
+        return 0;
     };
     const captureResult = async ({detail}) => {
-        if(!state)return;
-        if(String(detail?.node)===String(node.id)){
-            try{
-                const data=await jsonFetch(endpoint(state));
+        const promptId = String(detail?.prompt_id || "");
+        if (!state || !promptId || generationActive || completedPromptIds.has(promptId) || !currentDirector()) return;
+        const source = String(detail.node ?? detail.display_node);
+        const self = source === String(node.id);
+        const items = collectVideoItems(detail.output);
+        if (!self && !items.length) return;
+        try {
+            const history = (await readComfyHistory(promptId))?.[promptId];
+            const item = history?.prompt || (await readComfyQueue()).find(value => String(value[1]) === promptId);
+            if (generationActive || String(item?.[1]) !== promptId) return;
+            const scope = promptScope(item[2]);
+            if (!scope) return;
+            if (self) {
+                const data = await jsonFetch(endpoint(state));
+                if (generationActive || data?.project?.id !== state.id) return;
                 state=data.project;state.audio_cuts ||= [];state.results ||= [];
                 normalizeAudioTracks();normalizeSegments();syncWidgets();renderScenes();
                 if(state.settings?.auto_optimize&&selected().optimized_prompt)promptView="optimized";
                 renderForm();
                 if(state.settings?.auto_optimize&&selected().optimized_prompt)notify("提示词优化完成，已显示在“优化后”页");
-            }catch(error){notify(`刷新优化提示词失败：${error.message}`,true);}
-        }
-        // Batch results are recorded once from the completed prompt history.
-        // Per-node "executed" events can arrive late and must never guess the
-        // segment from a counter that may already have advanced.
-        if(generationActive)return;
-        if(!detail?.output)return;
-        const candidates=collectVideoItems(detail.output);
-        const resultSegmentIndex=generationActive&&generationQueueIndices.length?generationQueueIndices[Math.min(generationCompleted,generationQueueIndices.length-1)]:state.selected_segment;
-        await appendVideoResults(candidates,resultSegmentIndex);
+            } else if (scope.deliversVideo(source)) {
+                await appendVideoResults(items, scope.index);
+            }
+        } catch (error) { notify("读取生成记录失败：" + error.message, true); }
     };
-    let generationTotal=0,generationCompleted=0,generationQueueIndices=[],generationOriginalIndex=0,generationAdvancing=false,generationPromptId="";
+    let generationTotal=0,generationCompleted=0,generationQueueIndices=[],generationOriginalIndex=0,generationAdvancing=false,generationPromptId="",generationObservedPrompt="";
     const completedPromptIds=new Set();
-    const ownsGeneration=()=>generationActive&&generationOwnerToken&&globalThis.__xiantuDh2BatchOwner===generationOwnerToken;
+    const ownsGeneration=()=>generationActive&&generationOwnerToken&&node._dh2GenerationOwner===generationOwnerToken;
     const activeSceneNumber=()=>Number(generationQueueIndices[Math.min(generationCompleted,generationQueueIndices.length-1)]??0)+1;
     const readComfyQueue=async()=>{const response=await api.fetchApi("/queue");if(!response.ok)throw new Error("无法读取 ComfyUI 队列");const data=await response.json();return [...(data.queue_running||[]),...(data.queue_pending||[])];};
     const readComfyHistory=async(promptId="")=>{const path=promptId?`/history/${encodeURIComponent(promptId)}`:"/history?max_items=64";const response=await api.fetchApi(path);if(!response.ok)throw new Error("无法读取 ComfyUI 生成记录");return await response.json();};
-    const queuePromptIds=items=>new Set(items.map(item=>String(item?.[1]||"")).filter(Boolean));
-    const resolveQueuedPromptId=async(segmentIndex,beforeIds,directResult)=>{
-        const direct=String(directResult?.prompt_id||directResult?.promptId||"");if(direct)return direct;
-        for(let attempt=0;attempt<12;attempt++){
-            if(attempt)await new Promise(resolve=>setTimeout(resolve,100));
-            const items=await readComfyQueue();
-            const matches=items.filter(item=>{const id=String(item?.[1]||"");const promptNode=item?.[2]?.[String(node.id)];return id&&!beforeIds.has(id)&&String(promptNode?.inputs?.project_id||"")===String(state.id)&&Number(promptNode?.inputs?.segment_index)===Number(segmentIndex);}).sort((a,b)=>Number(b?.[0]||0)-Number(a?.[0]||0));
-            if(matches.length)return String(matches[0][1]);
-            // Native app.queuePrompt returns a boolean in both old and new
-            // frontends. A cached/fast prompt may already have left /queue.
-            const history=await readComfyHistory();
-            const finished=Object.entries(history||{}).filter(([id,entry])=>{const input=entry?.prompt?.[2]?.[String(node.id)]?.inputs;return !beforeIds.has(id)&&String(input?.project_id||"")===String(state.id)&&Number(input?.segment_index)===Number(segmentIndex);}).sort((a,b)=>Number(b[1]?.prompt?.[0]||0)-Number(a[1]?.prompt?.[0]||0));
-            if(finished.length)return String(finished[0][0]);
+    const resolveQueuedPromptId = async (segmentIndex, marker, directResult) => {
+        if (directResult === false) return "";
+        const direct = String(directResult?.prompt_id || directResult?.promptId || "");
+        if (direct) return direct;
+        // A boolean alone cannot establish ownership. Some frontends expose
+        // the stamped prompt only in queue/history, including instant cache hits.
+        if (!marker) return "";
+        for (let attempt = 0; attempt < 12; attempt++) {
+            if (attempt) await new Promise(resolve => setTimeout(resolve, 100));
+            const queue = await readComfyQueue();
+            const history = await readComfyHistory();
+            const matches = new Set();
+            for (const item of [...queue, ...Object.values(history || {}).map(entry => entry.prompt)]) {
+                const scope = promptScope(item?.[2], segmentIndex);
+                if (item?.[1] && scope?.owner?._meta?.xiantuDigitalRun === marker) matches.add(String(item[1]));
+            }
+            if (matches.size > 1) return "";
+            if (matches.size === 1) return [...matches][0];
         }
         return "";
     };
-    const restoreGenerationSelection=async()=>{state.selected_segment=Math.max(0,Math.min(generationOriginalIndex,state.segments.length-1));syncWidgets();await save();render();};
+    const restoreGenerationSelection=async()=>{if(!currentDirector()||(batchProject&&state.id!==batchProject))return;state.selected_segment=Math.max(0,Math.min(generationOriginalIndex,state.segments.length-1));syncWidgets();await save();render();};
     const checkGenerationStop=()=>{if(generationStopRequested)throw new Error("用户停止生成");};
     const stopGeneration=async()=>{
         generationStopRequested=true;
-        clearInterval(generationHistoryTimer);generationHistoryTimer=0;
         setGenerationState("stopping",generationPercent,"正在停止生成…");
         const promptId=generationPromptId;
         // Submission may still be saving or awaiting a prompt id. Its own
@@ -474,26 +625,55 @@ function studio(node) {
             if(!interrupted.ok)throw new Error("停止当前任务失败");
         }
         setGenerationState("idle",generationPercent,"已停止生成");
-        if(globalThis.__xiantuDh2BatchOwner===generationOwnerToken)globalThis.__xiantuDh2BatchOwner="";
+        if(node._dh2GenerationOwner===generationOwnerToken)node._dh2GenerationOwner="";
         await restoreGenerationSelection().catch(()=>{});
     };
     const submitGenerationAt=async position=>{
-        checkGenerationStop();
-        clearInterval(generationHistoryTimer);generationHistoryTimer=0;generationPromptId="";
+        checkGenerationStop(); checkDirector(position);
+        clearInterval(generationHistoryTimer);generationHistoryTimer=0;generationPromptId="";generationObservedPrompt="";
         const segmentIndex=generationQueueIndices[position];
         if(!Number.isInteger(segmentIndex))throw new Error("批量队列中的分镜索引无效");
+        normalizeSegmentIds();
         state.selected_segment=segmentIndex;syncWidgets();await save({throwOnError:true});renderScenes();renderForm();checkGenerationStop();
         // Save responses and delayed UI events are allowed to refresh state,
         // but the hidden Comfy widget must be locked to this exact queue item.
         if(segmentWidget)segmentWidget.value=segmentIndex;
         node.setDirtyCanvas?.(true,true);
         setGenerationState("submitting",0,`正在提交实际分镜 ${segmentIndex+1}（批次 ${position+1}/${generationTotal}）· 0%`);
-        const beforeIds=queuePromptIds(await readComfyQueue());
-        for(const id of Object.keys(await readComfyHistory()))beforeIds.add(id);
-        checkGenerationStop();
-        const queued=await app.queuePrompt(0,1);
-        generationPromptId=await resolveQueuedPromptId(segmentIndex,beforeIds,queued);
+        checkDirector(position);
+        const controls = branchWidgets();
+        for (const {widget} of controls) widget.beforeQueued?.({isPartialExecution:false});
+        checkGenerationStop(); checkDirector(position);
+        const graphPrompt = await app.graphToPrompt();
+        const scope = promptScope(graphPrompt.output, segmentIndex);
+        if (!scope) throw new Error("工作流中的数字人项目或分镜已改变，请重新提交");
+        // Keep this director's output branches and all required upstream nodes.
+        const keep = new Set();
+        const include = id => {
+            const record = graphPrompt.output[id];
+            if (!record || keep.has(id)) return;
+            keep.add(id);
+            for (const value of Object.values(record.inputs || {})) {
+                if (Array.isArray(value) && value.length === 2) include(String(value[0]));
+            }
+        };
+        for (const id of Object.keys(graphPrompt.output)) if (scope.depends(id)) include(id);
+        if (!keep.has(String(node.id))) throw new Error("数字人工作台未连接输出分支，请检查视频保存节点");
+        graphPrompt.output = Object.fromEntries([...keep].map(id => [id, graphPrompt.output[id]]));
+        const marker = directorUuid();
+        scope.owner._meta = {...scope.owner._meta, xiantuDigitalRun:marker};
+        checkGenerationStop(); checkDirector(position);
+        const queued = await api.queuePrompt(0, graphPrompt);
+        generationPromptId = await resolveQueuedPromptId(segmentIndex, marker, queued);
         if(!generationPromptId)throw new Error(`分镜 ${segmentIndex+1} 提交后未返回 prompt_id，已停止批量推进`);
+        if (currentDirector()) {
+            for (const {id, widget} of controls) {
+                if (!keep.has(id)) continue;
+                try { widget.afterQueued?.({isPartialExecution:false}); }
+                catch (error) { console.warn("数字人任务已提交，更新控件失败", error); }
+            }
+            liveOwner.setDirtyCanvas?.(true,true);
+        }
         if(generationStopRequested){await stopGeneration();return;}
         setGenerationState("running",0,`实际分镜 ${segmentIndex+1}（批次 ${position+1}/${generationTotal}）· 等待采样 0%`);
         const promptId=generationPromptId;
@@ -501,9 +681,17 @@ function studio(node) {
         generationHistoryTimer=setInterval(()=>{void generationSucceeded({detail:{prompt_id:promptId}});},1500);
         void generationSucceeded({detail:{prompt_id:promptId}});
     };
-    const generationStarted = () => {if(ownsGeneration())setGenerationState("running",0,`实际分镜 ${activeSceneNumber()}（批次 ${Math.min(generationCompleted+1,generationTotal)}/${generationTotal}）· 等待采样 0%`);};
-    const generationProgress = ({detail}) => {if(!ownsGeneration())return;const value=Number(detail?.value??0),maximum=Number(detail?.max??0),percent=maximum>0?Math.max(0,Math.min(100,value/maximum*100)):generationPercent;setGenerationState("running",percent,`实际分镜 ${activeSceneNumber()}（批次 ${Math.min(generationCompleted+1,generationTotal)}/${generationTotal}）· 采样 ${Math.round(percent)}%`);};
-    const generationExecuting = ({detail}) => {if(!ownsGeneration())return;const executingNode=detail&&typeof detail==="object"&&"node" in detail?detail.node:detail;if(executingNode!==null)setGenerationState("running",generationPercent,`实际分镜 ${activeSceneNumber()}（批次 ${Math.min(generationCompleted+1,generationTotal)}/${generationTotal}）· ${generationPercent>0?`采样 ${Math.round(generationPercent)}%`:"准备采样 0%"}`);};
+    const matchesGenerationEvent = detail => {
+        if (!ownsGeneration() || generationStopRequested || !generationPromptId) return false;
+        const explicit = detail && typeof detail === "object" ? detail.prompt_id ?? detail.promptId : null;
+        return String(explicit ?? generationObservedPrompt) === generationPromptId;
+    };
+    const generationStarted = ({detail}) => {
+        generationObservedPrompt=String(detail?.prompt_id ?? detail?.promptId ?? "");
+        if(matchesGenerationEvent(detail))setGenerationState("running",0,`实际分镜 ${activeSceneNumber()}（批次 ${Math.min(generationCompleted+1,generationTotal)}/${generationTotal}）· 等待采样 0%`);
+    };
+    const generationProgress = ({detail}) => {if(!matchesGenerationEvent(detail))return;const value=Number(detail?.value??0),maximum=Number(detail?.max??0),percent=maximum>0?Math.max(0,Math.min(100,value/maximum*100)):generationPercent;setGenerationState("running",percent,`实际分镜 ${activeSceneNumber()}（批次 ${Math.min(generationCompleted+1,generationTotal)}/${generationTotal}）· 采样 ${Math.round(percent)}%`);};
+    const generationExecuting = ({detail}) => {if(!matchesGenerationEvent(detail))return;const executingNode=detail&&typeof detail==="object"&&"node" in detail?detail.node:detail;if(executingNode!==null)setGenerationState("running",generationPercent,`实际分镜 ${activeSceneNumber()}（批次 ${Math.min(generationCompleted+1,generationTotal)}/${generationTotal}）· ${generationPercent>0?`采样 ${Math.round(generationPercent)}%`:"准备采样 0%"}`);};
     const generationSucceeded = async({detail}) => {
         if(!ownsGeneration()||generationStopRequested||generationAdvancing)return;
         const promptId=String(detail?.prompt_id||"");
@@ -517,12 +705,13 @@ function studio(node) {
             const messages=entry.status?.messages||[];
             const failure=messages.find(item=>item?.[0]==="execution_error"||item?.[0]==="execution_interrupted");
             if(entry.status?.status_str==="error"||failure){await generationFailed({detail:{...failure?.[1],prompt_id:promptId}});return;}
-            if(entry.status?.completed!==true&&!messages.some(item=>item?.[0]==="execution_success"))return;
-            const added=await captureHistoryResults(promptId,finishedIndex,entry);
-            if(!added&&!collectVideoItems(entry.outputs||{}).length)notify("工作流已完成，但历史记录中没有找到视频文件",true);
+            if(entry.status?.status_str!=="success"&&entry.status?.completed!==true&&!messages.some(item=>item?.[0]==="execution_success"))return;
+            const accepted = await captureHistoryResults(promptId, finishedIndex, entry);
+            if (!ownsGeneration() || generationStopRequested || promptId !== generationPromptId) return;
+            if (!accepted) throw new Error("未找到当前分镜对应的视频成品，请检查视频保存节点与历史记录");
             completedPromptIds.add(promptId);
             try{const data=await jsonFetch(endpoint(state));state=data.project;state.results||=[];normalizeAudioTracks();normalizeSegments();if(state.settings?.auto_optimize&&selected().optimized_prompt)promptView="optimized";renderForm();renderResults();}catch{}
-            if(generationStopRequested)return;setGenerationState("running",100,`实际分镜 ${finishedIndex+1}（批次 ${generationCompleted+1}/${generationTotal}）· 采样 100%`);
+            if(!ownsGeneration()||generationStopRequested||promptId!==generationPromptId)return;setGenerationState("running",100,`实际分镜 ${finishedIndex+1}（批次 ${generationCompleted+1}/${generationTotal}）· 采样 100%`);
             generationCompleted=Math.min(generationTotal,generationCompleted+1);
             if(generationCompleted>=generationTotal){setGenerationState("success",100,`全部 ${generationTotal} 个分镜生成完成 · 100%`);await restoreGenerationSelection();}
             else{await submitGenerationAt(generationCompleted);}
@@ -632,7 +821,7 @@ function studio(node) {
     const render = () => { renderScenes(); renderAudioTracks(); renderForm(); renderThumbs(); renderAssetLibrary(); renderResults(); $(root,"[data-wave-empty]").hidden=!!decoded; requestAnimationFrame(drawWave); };
     const addSegment = async (position, source=null) => {
         const base=source || selected(), duration=state.duration||0, start=base ? base.end : 0, end=Math.min(duration,start+Math.max(.1,Math.min(5,duration-start)));
-        const item={id:crypto.randomUUID().replaceAll("-","").slice(0,12),name:`分镜 ${String(state.segments.length+1).padStart(2,"0")}`,start,end,refs:source?[...(source.refs||[])]:[],original_prompt:source?.original_prompt||"",optimized_prompt:source?.optimized_prompt||""};
+        const item={id:directorUuid().replaceAll("-","").slice(0,12),name:`分镜 ${String(state.segments.length+1).padStart(2,"0")}`,start,end,refs:source?[...(source.refs||[])]:[],original_prompt:source?.original_prompt||"",optimized_prompt:source?.optimized_prompt||""};
         state.segments.splice(position,0,item);state.selected_segment=position;normalizeSegments();await save();render();
     };
     const addSegmentFromAudio = async () => {
@@ -648,7 +837,7 @@ function studio(node) {
         const nextCut=cuts.find(value=>value>split+.01);
         const end=oldEnd>split+.01?oldEnd:(nextCut??duration);
         current.end=split;
-        const item={id:crypto.randomUUID().replaceAll("-","").slice(0,12),name:`分镜 ${String(state.segments.length+1).padStart(2,"0")}`,start:split,end,refs:[],avatar_refs:[],scene_refs:[],library_refs:[],original_prompt:"",optimized_prompt:""};
+        const item={id:directorUuid().replaceAll("-","").slice(0,12),name:`分镜 ${String(state.segments.length+1).padStart(2,"0")}`,start:split,end,refs:[],avatar_refs:[],scene_refs:[],library_refs:[],original_prompt:"",optimized_prompt:""};
         state.segments.splice(currentIndex+1,0,item);state.selected_segment=currentIndex+1;normalizeSegments();syncWidgets();await save();render();notify(`已从 ${time(split)} 接续新建分镜；上一分镜结束时间已同步`);
     };
     const addSegmentsFromText = async () => {
@@ -657,7 +846,7 @@ function studio(node) {
         const parts=source.split(/(?:\r?\n){2,}|\r?\n|(?<=[。！？!?；;])\s+/).map(value=>value.trim()).filter(Boolean);
         if(!parts.length)return notify("没有识别到可用的分镜文本",true);
         const duration=Number(state.duration||0), length=duration>0?duration/parts.length:5;
-        state.segments=parts.map((text,index)=>({id:crypto.randomUUID().replaceAll("-","").slice(0,12),name:`分镜 ${String(index+1).padStart(2,"0")}`,start:duration>0?index*length:index*5,end:duration>0?(index+1)*length:(index+1)*5,refs:[],avatar_refs:[],scene_refs:[],library_refs:[],original_prompt:text,optimized_prompt:""}));
+        state.segments=parts.map((text,index)=>({id:directorUuid().replaceAll("-","").slice(0,12),name:`分镜 ${String(index+1).padStart(2,"0")}`,start:duration>0?index*length:index*5,end:duration>0?(index+1)*length:(index+1)*5,refs:[],avatar_refs:[],scene_refs:[],library_refs:[],original_prompt:text,optimized_prompt:""}));
         state.selected_segment=0;await save();render();notify(`已按文本生成 ${parts.length} 个分镜`);
     };
     async function uploadAudio(file, mode="add") {
@@ -748,7 +937,7 @@ function studio(node) {
     bindImageDrop(assetGrid,files=>useAssetFiles(files));
     $(root,"[data-copy]").onclick=()=>addSegment(state.selected_segment+1,selected());
     $(root,"[data-delete]").onclick=async()=>{if(state.segments.length<=1)return;state.segments.splice(state.selected_segment,1);state.selected_segment=Math.min(state.selected_segment,state.segments.length-1);normalizeSegments();await save();render();};
-    $(root,"[data-clear]").onclick=async()=>{state.segments=[{id:crypto.randomUUID().replaceAll("-","").slice(0,12),name:"分镜 01",start:0,end:state.duration||0,refs:[],original_prompt:"",optimized_prompt:""}];state.selected_segment=0;await save();render();};
+    $(root,"[data-clear]").onclick=async()=>{state.segments=[{id:directorUuid().replaceAll("-","").slice(0,12),name:"分镜 01",start:0,end:state.duration||0,refs:[],original_prompt:"",optimized_prompt:""}];state.selected_segment=0;await save();render();};
     $(root,"[data-prev]").onclick=()=>{state.selected_segment=Math.max(0,state.selected_segment-1);syncWidgets();render();};$(root,"[data-next]").onclick=()=>{state.selected_segment=Math.min(state.segments.length-1,state.selected_segment+1);syncWidgets();render();};$(root,"[data-new-right]").onclick=()=>addSegmentFromAudio();
     $(root,"[data-current]").onchange=e=>{state.selected_segment=Number(e.target.value);syncWidgets();render();};
     $(root,"[data-import]").onclick=()=>{const input=document.createElement("input");input.type="file";input.accept="application/json";input.onchange=async()=>{try{const incoming=JSON.parse(await input.files[0].text());state.segments=incoming.segments||incoming;state.selected_segment=0;normalizeSegments();await save();render();}catch(e){notify("分镜文件格式错误",true);}};input.click();};
@@ -783,7 +972,11 @@ function studio(node) {
         generationStopRequested=false;
         const selectedIndices=state.segments.map((segment,index)=>segment.generate_selected!==false?index:-1).filter(index=>index>=0);
         if(!selectedIndices.length)return notify("请先勾选至少一个要生成的分镜",true);
-        generationOwnerToken=crypto.randomUUID();globalThis.__xiantuDh2BatchOwner=generationOwnerToken;
+        if (!currentDirector()) return notify("当前画布已切换，请重新打开数字人工作台", true);
+        normalizeSegmentIds();
+        batchProject = state.id;
+        batchSegments = selectedIndices.map(index => state.segments[index].id);
+        generationOwnerToken=directorUuid();node._dh2GenerationOwner=generationOwnerToken;
         generationOriginalIndex=state.selected_segment;generationQueueIndices=Object.freeze([...selectedIndices]);generationTotal=selectedIndices.length;generationCompleted=0;generationAdvancing=false;generationPromptId="";completedPromptIds.clear();setGenerationState("submitting",0,`准备严格按顺序生成 ${generationTotal} 个分镜 · 0%`);
         try{
             const removed=removeLegacyOptimizerLinks();
@@ -792,7 +985,7 @@ function studio(node) {
             notify(removed?`已移除旧的外部 Qwen 回路线；当前只提交第 1 个，完成后再提交下一个`:`当前只提交第 1 个，完成后再提交下一个`);
         }catch(error){
             await restoreGenerationSelection().catch(()=>{});
-            if(generationStopRequested){setGenerationState("idle",generationPercent,"已停止生成");if(globalThis.__xiantuDh2BatchOwner===generationOwnerToken)globalThis.__xiantuDh2BatchOwner="";}
+            if(generationStopRequested){setGenerationState("idle",generationPercent,"已停止生成");if(node._dh2GenerationOwner===generationOwnerToken)node._dh2GenerationOwner="";}
             else{setGenerationState("error",generationPercent,`提交失败：${error.message}`);notify(`生成提交失败：${error.message}`,true);}
         }
     };

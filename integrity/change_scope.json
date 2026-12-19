@@ -1,15 +1,17 @@
 {
   "schema": 1,
-  "createdAt": "2026-12-01T08:07:17.577770+00:00",
-  "reason": "Publish tested thumbnail note/menu fix as 0.4.11; all node functions frozen",
-  "allowedNodes": [],
+  "createdAt": "2026-12-18T18:54:51.080825+00:00",
+  "reason": "修复跨工作流恢复、队列停止、错误视频重试、数字人 V2 归属与非安全上下文兼容，补齐上轮公开发布差异记录",
+  "allowedNodes": [
+    "XiantuDigitalHumanStudioV2",
+    "XiantuVideoEditorWorkbench"
+  ],
   "newNodes": [],
   "protectedNodes": [
     "XiantuDigitalHumanAudioOutput",
     "XiantuDigitalHumanImageOutput",
     "XiantuDigitalHumanPromptOutput",
     "XiantuDigitalHumanStudio",
-    "XiantuDigitalHumanStudioV2",
     "XiantuGroupSwitch",
     "XiantuH3ContinuationDataBridge",
     "XiantuH3LatentContinuation",
@@ -31,34 +33,97 @@
     "XiantuUniversalRelay",
     "XiantuVideoContinuationModelPatch",
     "XiantuVideoContinuationTrim",
-    "XiantuVideoEditorWorkbench",
     "XiantuVideoFaceRepair",
     "XiantuVideoLatentCacheLoad",
     "XiantuVideoLatentCacheSave"
   ],
-  "allowedFeatures": {},
-  "protectedFeatures": {},
+  "allowedFeatures": {
+    "XiantuDigitalHumanStudioV2": [
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::__remainder__",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::open",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::studio"
+    ],
+    "XiantuVideoEditorWorkbench": [
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::__remainder__",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::createWorkbench",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::finalizedVideoUrl",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::open",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::readDirectorRecovery",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::repairFinalizedVideoElements",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::writeDirectorRecovery"
+    ]
+  },
+  "protectedFeatures": {
+    "XiantuVideoEditorWorkbench": [
+      "backend::INPUT_TYPES",
+      "backend::VALIDATE_INPUTS",
+      "backend::__class_remainder__",
+      "backend::run",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::applyFunctionGroupModes",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::applyTag",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::begin",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::clearTag",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::compactDirectorNodeSnapshot",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::connect",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::connectSelfLiftContinuation",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::connectedSelfLiftNodes",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::downloadXlsx",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::freshSeed",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::functionGroupMembers",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::functionTagDisplayName",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::hideInternalWidget",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::injectWorkflowSeed",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::installInlineFallback",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::parseCsv",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::persistedAssetUrl",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::readFunctionTag",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::refreshWorkflowSeed",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::remove",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::scopeWorkbenchPrompt",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::setFunctionGroupTag",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::sheetJson",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::sheetNodeMapping",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::sheetRemapSelections",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::sheetRestoreFunctionMarks",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::source",
+      "frontend::web_20261004_upload_fix/xiantu_video_editor.js::workbenchGraphScope"
+    ],
+    "XiantuDigitalHumanStudioV2": [
+      "backend::INPUT_TYPES",
+      "backend::IS_CHANGED",
+      "backend::__class_remainder__",
+      "backend::process",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::button",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::jsonFetch",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::repairPorts",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::shell",
+      "frontend::web_20261004_upload_fix/xiantu_digital_human_v2.js::time"
+    ]
+  },
   "allowedFiles": [
     "CHANGELOG.md",
+    "README.md",
+    "digital_human_v2_impl/nodes.py",
+    "director_queue.py",
     "plugin_manifest.json",
-    "pyproject.toml"
+    "pyproject.toml",
+    "video_editor.py",
+    "web_20261004_upload_fix/xiantu_digital_human_v2.js",
+    "web_20261004_upload_fix/xiantu_video_editor.js"
   ],
   "protectedFiles": [
     ".comfyignore",
     ".gitignore",
     "LICENSE",
     "MOSS_IMAGE_OFFICIAL_PROMPT_REFERENCE.md",
-    "README.md",
     "UPDATE_RULES.md",
     "__init__.py",
     "digital_human.py",
     "digital_human_v2_impl/__init__.py",
-    "digital_human_v2_impl/nodes.py",
     "digital_human_v2_impl/routes.py",
     "digital_human_v2_impl/storage.py",
     "director_face_refine.py",
     "director_features.py",
-    "director_queue.py",
     "group_switch.py",
     "h3_context_compat.py",
     "h3_data_bridge.py",
@@ -84,13 +149,11 @@
     "tools/test_manga_merge.py",
     "universal_relay.py",
     "video_continuity.py",
-    "video_editor.py",
     "video_latent_cache.py",
     "video_postprocess.py",
     "video_prompt_optimizer.py",
     "web_20261004_upload_fix/assets/xiantu-rabbit-logo.png",
     "web_20261004_upload_fix/xiantu_digital_human_v2.css",
-    "web_20261004_upload_fix/xiantu_digital_human_v2.js",
     "web_20261004_upload_fix/xiantu_digital_human_v4.js",
     "web_20261004_upload_fix/xiantu_director_apps.js",
     "web_20261004_upload_fix/xiantu_director_features.js",
@@ -109,14 +172,13 @@
     "web_20261004_upload_fix/xiantu_storyboard_director.js",
     "web_20261004_upload_fix/xiantu_universal_relay.js",
     "web_20261004_upload_fix/xiantu_video_editor.css",
-    "web_20261004_upload_fix/xiantu_video_editor.js",
     "web_20261004_upload_fix/xiantu_video_prompt_optimizer.js",
     "web_20261004_upload_fix/xiantu_video_results.js"
   ],
   "before": {
     "schema": 1,
     "algorithm": "SHA256",
-    "generatedAt": "2026-12-01T08:07:13.270549+00:00",
+    "generatedAt": "2026-12-18T18:54:45.877452+00:00",
     "plugin": "XiantuQwenImage21Director",
     "activeWebDirectory": "web_20261004_upload_fix",
     "nodes": {
@@ -2656,8 +2718,8 @@
             "name": "applyTag",
             "file": "web_20261004_upload_fix/xiantu_video_editor.js",
             "lines": [
-              5735,
-              5751
+              5739,
+              5755
             ],
             "sha256": "ba43c84e620f74f419dc35de27acdeffcc28b9016de51799dec6a3b4563cc002"
           },
@@ -2676,8 +2738,8 @@
             "name": "clearTag",
             "file": "web_20261004_upload_fix/xiantu_video_editor.js",
             "lines": [
-              5752,
-              5758
+              5756,
+              5762
             ],
             "sha256": "87a5a294b5ae2e987505236caf7b7b0d939e6116bcb14d19090e19d5c36aa636"
           },
@@ -2727,9 +2789,9 @@
             "file": "web_20261004_upload_fix/xiantu_video_editor.js",
             "lines": [
               691,
-              5670
+              5674
             ],
-            "sha256": "b2f112ddc6d76a4f00f3d26907fb8de62b33499fcdaa6057bbbbac91aabd2f4e"
+            "sha256": "f8752acb6adc7838c5a1f0ce79d920c725d22939e9348616085668acb410240a"
           },
           "frontend::web_20261004_upload_fix/xiantu_video_editor.js::downloadXlsx": {
             "kind": "frontend-function",
@@ -2786,8 +2848,8 @@
             "name": "hideInternalWidget",
             "file": "web_20261004_upload_fix/xiantu_video_editor.js",
             "lines": [
-              5806,
-              5816
+              5810,
+              5820
             ],
             "sha256": "560a7bfd1b8e4a2042721df1ef79a2350884e34be5523f041cc91e5e7367c911"
           },
@@ -2816,8 +2878,8 @@
             "name": "open",
             "file": "web_20261004_upload_fix/xiantu_video_editor.js",
             "lines": [
-              5841,
-              5858
+              5845,
+              5862
             ],
             "sha256": "418da5ab2ce465affbe88794b679f100e4938e8fd1fb85de42f14d98ad956e56"
           },
@@ -2982,7 +3044,7 @@
             "sha256": "3fa0593b4cdbaf72cca64cce0aa7c4cb9d7bf325bf0aef6e7dc4991816002be5"
           }
         },
-        "fingerprint": "b06de2d79a21f42fbaf15a05da3b0ef36d10c2c6437005b04482cd4ec2fe1940"
+        "fingerprint": "64301ef03e241402e631c6cb511b8fc9ff3cc5f35f376b6ddc5ad11f752b95c5"
       },
       "XiantuVideoFaceRepair": {
         "displayName": "闲兔｜远景人脸修复",
@@ -3130,8 +3192,8 @@
         "size": 146
       },
       "CHANGELOG.md": {
-        "sha256": "aa689dc7c3f76c7091f58ca9a89049147a05a39c843cc933f6f2e43a4eb9a0cf",
-        "size": 37317
+        "sha256": "2ee5d08c1d15a23a394ea9c728d2123781c5fd8ac519e882647e1231aa2d4b1b",
+        "size": 38067
       },
       "LICENSE": {
         "sha256": "e6df8f0619987e25790f0721114e025679ffe8a9d6b3253eb053dc89d854192b",
@@ -3226,7 +3288,7 @@
         "size": 10221
       },
       "plugin_manifest.json": {
-        "sha256": "4c08783989f2d9eced9687c5005e59563323e9bba9938e3719a83757246a8016",
+        "sha256": "cc5f513c2d99adde52afd108eb4b39d19c7e527ac409180069940113d66b3ff3",
         "size": 416
       },
       "pose.py": {
@@ -3234,7 +3296,7 @@
         "size": 6409
       },
       "pyproject.toml": {
-        "sha256": "58362186531b62d141fddad7bcc55929bcc9d8907b08e69dade9ca339df2e481",
+        "sha256": "275f18dce61459028dd91891324a62cb390a58b29b5a44ba24fc3e9b35426c14",
         "size": 788
       },
       "requirements.txt": {
@@ -3394,8 +3456,8 @@
         "size": 129142
       },
       "web_20261004_upload_fix/xiantu_video_editor.js": {
-        "sha256": "13cc6239c2fed163675bf5966b3981c5fd2f835257c43fddc5c984068ab42324",
-        "size": 390514
+        "sha256": "9aefa66c96d75fdb86fc6cfda05dac1c55d1c167e91bd7f1d964625e63d201ea",
+        "size": 390939
       },
       "web_20261004_upload_fix/xiantu_video_prompt_optimizer.js": {
         "sha256": "7b31d5521d802f37828b4c31c3ea100820f72acb67f584a489eaa74ed050a12a",
